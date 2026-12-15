@@ -1,0 +1,168 @@
+.shop {
+  --font: "Onest", "Manrope Variable", Arial, sans-serif;
+  --display: "Comforter", cursive;
+  --display-weight: 400;
+  --slant: normal;
+  --tracking: 0;
+  --model-size: 1.21em;
+  --catalog-size: 1.32em;
+  --model-ink: var(--red);
+  font-family: var(--font);
+  font-weight: 460;
+}
+.shop[data-face="pen"] {
+  --display: "Marck Script", cursive;
+  --model-size: 1.05em;
+  --catalog-size: 1.06em;
+  --tracking: -0.035em;
+}
+.shop[data-face="editorial"] {
+  --display: "Cormorant Garamond", Georgia, serif;
+  --slant: italic;
+  --display-weight: 540;
+  --model-size: 1.08em;
+  --catalog-size: 1.16em;
+  --tracking: -0.045em;
+  --model-ink: var(--ink);
+}
+.shop[data-face="studio"] {
+  --display: "Unbounded", var(--font);
+  --display-weight: 510;
+  --model-size: 0.79em;
+  --catalog-size: 0.83em;
+  --tracking: -0.055em;
+  --model-ink: var(--ink);
+}
+.shop .logo {
+  font-weight: 750;
+  letter-spacing: -0.067em;
+  gap: 0.17em;
+}
+.logo img {
+  width: 1.14em;
+}
+.shop h1 {
+  font-weight: 570;
+  letter-spacing: -0.073em;
+}
+.shop :is(h1 > span + span, .catalog h2) {
+  font-family: var(--display);
+  font-weight: var(--display-weight);
+  font-style: var(--slant);
+  letter-spacing: var(--tracking);
+  font-synthesis: none;
+}
+.shop h1 > span + span {
+  color: var(--model-ink);
+  font-size: var(--model-size);
+  line-height: 0.96;
+}
+.shop[data-face="editorial"] h1 > span:first-child {
+  font: normal 500 1em var(--font);
+  letter-spacing: -0.065em;
+  line-height: 0.96;
+}
+.shop[data-face="studio"] h1 > span:first-child {
+  font: var(--display-weight) var(--model-size)/1.16 var(--display);
+  letter-spacing: var(--tracking);
+}
+.shop .catalog .title-row {
+  font-size: clamp(42px, 4.6vw, 88px);
+}
+.shop .catalog h2 {
+  font-size: var(--catalog-size);
+  line-height: 1;
+}
+.shop .catalog h2 sup {
+  font: 520 clamp(13px, 1vw, 17px)/1.5 var(--font);
+}
+.shop .eyebrow {
+  text-transform: none;
+  font-size: clamp(13px, 1vw, 16px);
+  letter-spacing: 0;
+  font-weight: 520;
+  color: var(--sub);
+}
+.shop .facts p {
+  letter-spacing: -0.021em;
+  font-weight: 435;
+}
+.shop .price {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
+}
+.shop .themes {
+  width: min(240px, 67vw);
+}
+.theme-sections {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 5px;
+}
+.themes .theme-sections button {
+  justify-content: center;
+  border-bottom: 2px solid transparent;
+}
+.theme-sections button[aria-pressed="true"] {
+  border-color: currentColor;
+}
+.themes button[data-type] {
+  min-height: 54px;
+  font-size: 14px;
+}
+.themes em {
+  width: 44px;
+  text-align: center;
+}
+[data-type="signature"] em {
+  font:
+    400 35px "Comforter",
+    cursive;
+}
+[data-type="pen"] em {
+  font:
+    400 30px "Marck Script",
+    cursive;
+}
+[data-type="editorial"] em {
+  font:
+    italic 540 32px "Cormorant Garamond",
+    serif;
+}
+[data-type="studio"] em {
+  font:
+    510 19px "Unbounded",
+    sans-serif;
+}
+@media (min-width: 761px) {
+  .shop h1 > span + span {
+    margin-top: 0.045em;
+  }
+}
+@media (max-width: 760px) {
+  .shop .eyebrow {
+    font-size: clamp(11px, 3vw, 13px);
+    gap: 6px;
+  }
+  .shop h1 {
+    font-size: min(9vw, 46px);
+  }
+  .shop h1 > span + span {
+    line-height: 0.78;
+    margin-left: 0.08em;
+  }
+  .shop[data-face="studio"] h1 {
+    font-size: min(7.7vw, 41px);
+  }
+  .shop[data-face="pen"] h1 {
+    font-size: min(8.5vw, 43px);
+  }
+  .shop .catalog .title-row {
+    font-size: clamp(32px, 9.5vw, 49px);
+  }
+}
+@media (max-width: 370px) {
+  .shop .eyebrow::before {
+    display: none;
+  }
+}

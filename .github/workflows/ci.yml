@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Run go vet and tests with PostgreSQL
+        run: make test
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install dependencies and check TypeScript
+        working-directory: frontend
+        run: |
+          npm ci --no-fund --no-audit
+          npm run check
+      - name: Build and start the store with demo products
+        run: |
+          make up
+          make demo
+      - name: Run browser tests
+        working-directory: frontend
+        run: |
+          ./node_modules/.bin/playwright install --with-deps chromium
+          npm test -- --workers=1
+      - name: Stop the test store
+        if: always() && hashFiles('.env') != ''
+        run: docker compose down --volumes

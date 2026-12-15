@@ -1,0 +1,163 @@
+[
+  {
+    "slug": "nami-reed",
+    "category": "iem",
+    "brand": "Nami",
+    "model": "Reed",
+    "description": "Внутриканальные наушники со сменным кабелем и прозрачным корпусом.",
+    "specs": {
+      "driver": "dynamic",
+      "driver_mm": 10,
+      "impedance_ohm": 32,
+      "sensitivity_db_mw": 107
+    },
+    "variants": [
+      {
+        "sku": "REED-CLEAR",
+        "label": "Прозрачные",
+        "connector": "2pin-0.78",
+        "plug": "3.5mm",
+        "price_kopecks": 799000,
+        "initial_stock": 4
+      },
+      {
+        "sku": "REED-BLUE",
+        "label": "Синие",
+        "connector": "2pin-0.78",
+        "plug": "3.5mm",
+        "price_kopecks": 829000,
+        "initial_stock": 0
+      }
+    ]
+  },
+  {
+    "slug": "nami-tide",
+    "category": "iem",
+    "brand": "Nami",
+    "model": "Tide",
+    "description": "Гибридные внутриканальные наушники с разъёмом MMCX.",
+    "specs": {
+      "driver": "hybrid",
+      "configuration": "1 DD + 2 BA",
+      "impedance_ohm": 18
+    },
+    "variants": [
+      {
+        "sku": "TIDE-GRAPHITE",
+        "label": "Графит",
+        "connector": "mmcx",
+        "plug": "4.4mm",
+        "price_kopecks": 1599000,
+        "initial_stock": 1
+      }
+    ]
+  },
+  {
+    "slug": "ito-line",
+    "category": "cable",
+    "brand": "Ito",
+    "model": "Line",
+    "description": "Плетёный кабель из меди. Выберите разъём наушников и штекер источника.",
+    "specs": {
+      "material": "OFC",
+      "length_cm": 120,
+      "cores": 4
+    },
+    "variants": [
+      {
+        "sku": "LINE-2P-35",
+        "label": "2-pin 0,78 • 3,5 мм",
+        "connector": "2pin-0.78",
+        "plug": "3.5mm",
+        "price_kopecks": 199000,
+        "initial_stock": 8,
+        "verified_for": [
+          "nami-reed"
+        ]
+      },
+      {
+        "sku": "LINE-2P-44",
+        "label": "2-pin 0,78 • 4,4 мм",
+        "connector": "2pin-0.78",
+        "plug": "4.4mm",
+        "price_kopecks": 229000,
+        "initial_stock": 3,
+        "verified_for": [
+          "nami-reed"
+        ]
+      },
+      {
+        "sku": "LINE-MMCX-35",
+        "label": "MMCX • 3,5 мм",
+        "connector": "mmcx",
+        "plug": "3.5mm",
+        "price_kopecks": 209000,
+        "initial_stock": 2,
+        "verified_for": [
+          "nami-tide"
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "ito-loop",
+    "category": "cable",
+    "brand": "Ito",
+    "model": "Loop",
+    "description": "Сменный кабель с формованными заушинами.",
+    "specs": {
+      "length_cm": 125,
+      "cores": 8
+    },
+    "variants": [
+      {
+        "sku": "LOOP-2P-44",
+        "label": "2-pin 0,78 • 4,4 мм",
+        "connector": "2pin-0.78",
+        "plug": "4.4mm",
+        "price_kopecks": 349000,
+        "initial_stock": 5,
+        "verified_for": []
+      }
+    ]
+  },
+  {
+    "slug": "nami-drop",
+    "category": "dac",
+    "brand": "Nami",
+    "model": "Drop",
+    "description": "Компактный USB-ЦАП с выходом 3,5 мм.",
+    "specs": {
+      "output": "3.5mm",
+      "pcm_khz": 192
+    },
+    "variants": [
+      {
+        "sku": "DROP-C",
+        "label": "USB-C",
+        "plug": "usb-c",
+        "price_kopecks": 299000,
+        "initial_stock": 2
+      }
+    ]
+  },
+  {
+    "slug": "ito-foam",
+    "category": "accessory",
+    "brand": "Ito",
+    "model": "Foam",
+    "description": "Комплект пенных амбушюр, три пары.",
+    "specs": {
+      "material": "foam",
+      "pairs": 3
+    },
+    "variants": [
+      {
+        "sku": "FOAM-M",
+        "label": "M",
+        "price_kopecks": 59000,
+        "initial_stock": 12
+      }
+    ]
+  }
+]

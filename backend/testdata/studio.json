@@ -1,0 +1,219 @@
+[
+  {
+    "slug": "nami-yuki",
+    "category": "iem",
+    "brand": "Nami",
+    "model": "Yuki",
+    "description": "Белая керамика с рельефом оригами, серебристый обод и съёмный кабель MMCX.",
+    "specs": {
+      "driver": "dynamic",
+      "driver_mm": 10,
+      "impedance_ohm": 24,
+      "sensitivity_db_mw": 108
+    },
+    "variants": [
+      {
+        "sku": "YUKI-PEARL",
+        "label": "Жемчужно-белые",
+        "connector": "mmcx",
+        "plug": "3.5mm",
+        "price_kopecks": 1499000,
+        "initial_stock": 4
+      }
+    ]
+  },
+  {
+    "slug": "nami-kiri",
+    "category": "iem",
+    "brand": "Nami",
+    "model": "Kiri",
+    "description": "Сквозь полупрозрачную зелёную смолу видны тонкие золотые прожилки. В каждом корпусе два драйвера.",
+    "specs": {
+      "driver": "hybrid",
+      "configuration": "1 DD + 1 BA",
+      "impedance_ohm": 22,
+      "sensitivity_db_mw": 110
+    },
+    "variants": [
+      {
+        "sku": "KIRI-JADE",
+        "label": "Нефритовые",
+        "connector": "2pin-0.78",
+        "plug": "4.4mm",
+        "price_kopecks": 1249000,
+        "initial_stock": 3
+      }
+    ]
+  },
+  {
+    "slug": "ito-sumi",
+    "category": "cable",
+    "brand": "Ito",
+    "model": "Sumi",
+    "description": "Матовое графитовое плетение и чёрный корпус штекера. Четыре жилы из бескислородной меди.",
+    "specs": {
+      "length_cm": 120,
+      "cores": 4
+    },
+    "variants": [
+      {
+        "sku": "SUMI-2P-35",
+        "label": "2-pin 0,78 • 3,5 мм",
+        "connector": "2pin-0.78",
+        "plug": "3.5mm",
+        "price_kopecks": 259000,
+        "initial_stock": 5,
+        "verified_for": [
+          "nami-kiri"
+        ]
+      },
+      {
+        "sku": "SUMI-2P-44",
+        "label": "2-pin 0,78 • 4,4 мм",
+        "connector": "2pin-0.78",
+        "plug": "4.4mm",
+        "price_kopecks": 289000,
+        "initial_stock": 5,
+        "verified_for": [
+          "nami-kiri"
+        ]
+      },
+      {
+        "sku": "SUMI-MMCX-35",
+        "label": "MMCX • 3,5 мм",
+        "connector": "mmcx",
+        "plug": "3.5mm",
+        "price_kopecks": 259000,
+        "initial_stock": 5,
+        "verified_for": [
+          "nami-yuki"
+        ]
+      },
+      {
+        "sku": "SUMI-MMCX-44",
+        "label": "MMCX • 4,4 мм",
+        "connector": "mmcx",
+        "plug": "4.4mm",
+        "price_kopecks": 289000,
+        "initial_stock": 5,
+        "verified_for": [
+          "nami-yuki"
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "ito-aka",
+    "category": "cable",
+    "brand": "Ito",
+    "model": "Aka",
+    "description": "Бордовые пряди с золотистыми нитями и тёмные металлические коннекторы.",
+    "specs": {
+      "length_cm": 120,
+      "cores": 8
+    },
+    "variants": [
+      {
+        "sku": "AKA-2P-35",
+        "label": "2-pin 0,78 • 3,5 мм",
+        "connector": "2pin-0.78",
+        "plug": "3.5mm",
+        "price_kopecks": 389000,
+        "initial_stock": 5,
+        "verified_for": [
+          "nami-reed"
+        ]
+      },
+      {
+        "sku": "AKA-2P-44",
+        "label": "2-pin 0,78 • 4,4 мм",
+        "connector": "2pin-0.78",
+        "plug": "4.4mm",
+        "price_kopecks": 419000,
+        "initial_stock": 5,
+        "verified_for": [
+          "nami-reed"
+        ]
+      },
+      {
+        "sku": "AKA-MMCX-35",
+        "label": "MMCX • 3,5 мм",
+        "connector": "mmcx",
+        "plug": "3.5mm",
+        "price_kopecks": 389000,
+        "initial_stock": 5,
+        "verified_for": [
+          "nami-yuki"
+        ]
+      },
+      {
+        "sku": "AKA-MMCX-44",
+        "label": "MMCX • 4,4 мм",
+        "connector": "mmcx",
+        "plug": "4.4mm",
+        "price_kopecks": 419000,
+        "initial_stock": 5,
+        "verified_for": [
+          "nami-yuki"
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "ito-aoi",
+    "category": "cable",
+    "brand": "Ito",
+    "model": "Aoi",
+    "description": "Кобальтовые и серебристые пряди в плотной оплётке. Синий металлический корпус штекера.",
+    "specs": {
+      "length_cm": 120,
+      "cores": 8
+    },
+    "variants": [
+      {
+        "sku": "AOI-2P-35",
+        "label": "2-pin 0,78 • 3,5 мм",
+        "connector": "2pin-0.78",
+        "plug": "3.5mm",
+        "price_kopecks": 319000,
+        "initial_stock": 5,
+        "verified_for": [
+          "nami-kiri"
+        ]
+      },
+      {
+        "sku": "AOI-2P-44",
+        "label": "2-pin 0,78 • 4,4 мм",
+        "connector": "2pin-0.78",
+        "plug": "4.4mm",
+        "price_kopecks": 349000,
+        "initial_stock": 5,
+        "verified_for": [
+          "nami-kiri"
+        ]
+      },
+      {
+        "sku": "AOI-MMCX-35",
+        "label": "MMCX • 3,5 мм",
+        "connector": "mmcx",
+        "plug": "3.5mm",
+        "price_kopecks": 319000,
+        "initial_stock": 5,
+        "verified_for": [
+          "nami-tide"
+        ]
+      },
+      {
+        "sku": "AOI-MMCX-44",
+        "label": "MMCX • 4,4 мм",
+        "connector": "mmcx",
+        "plug": "4.4mm",
+        "price_kopecks": 349000,
+        "initial_stock": 5,
+        "verified_for": [
+          "nami-tide"
+        ]
+      }
+    ]
+  }
+]

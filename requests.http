@@ -1,0 +1,44 @@
+@api = http://127.0.0.1:8080
+@orderKey = 2a580265-1602-453d-9014-e15673cd2f28
+
+### Доступность API и базы данных
+GET {{api}}/health
+
+### В наличии, не дороже 10 000 ₽
+GET {{api}}/api/v1/products?category=iem&in_stock=true&max_price_kopecks=1000000
+
+### Все варианты одной модели
+GET {{api}}/api/v1/products/nami-reed
+
+### Все кабели с этими разъёмами
+GET {{api}}/api/v1/products?category=cable&connector=2pin-0.78&plug=4.4mm
+
+### Только проверенные с Nami Reed и штекером 4,4 мм
+GET {{api}}/api/v1/products?compatible_with=nami-reed&plug=4.4mm&in_stock=true
+
+### Заказ на 10 280 ₽. Первый запрос резервирует товары. Повтор с тем же ключом возвращает сохранённый заказ.
+POST {{api}}/api/v1/orders
+Content-Type: application/json
+Idempotency-Key: {{orderKey}}
+
+{
+  "name": "Проверка",
+  "phone": "+70000000000",
+  "items": [
+    {"sku": "REED-CLEAR", "quantity": 1, "expected_unit_price_kopecks": 799000},
+    {"sku": "LINE-2P-44", "quantity": 1, "expected_unit_price_kopecks": 229000}
+  ]
+}
+
+### Цена в корзине устарела. Ответ 409. Остатки не меняются.
+POST {{api}}/api/v1/orders
+Content-Type: application/json
+Idempotency-Key: 69d7947f-062b-4508-a96f-0aa745408905
+
+{
+  "name": "Проверка",
+  "phone": "+70000000000",
+  "items": [
+    {"sku": "REED-CLEAR", "quantity": 1, "expected_unit_price_kopecks": 700000}
+  ]
+}

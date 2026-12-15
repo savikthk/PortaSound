@@ -1,0 +1,14 @@
+node_modules
+.next
+.env*
+*.tsbuildinfo
+test-results
+playwright-report
+.git
+.DS_Store
+.npmrc
+*.log
+*.key
+*.pem
+.auth
+playwright/.auth
