@@ -1,0 +1,158 @@
+.window {
+  container-type: size;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overflow: clip;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.strip {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.strip > li {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(calc(100cqw - 22px), 58cqh);
+  height: min(73cqh, 140cqw);
+  border-radius: 9999px;
+  --slot: 0;
+  --power: 0;
+  --neighbor: 0;
+  transform: translate3d(
+    -50%,
+    calc(-50% + (100% + clamp(24px, 4cqh, 32px)) * var(--slot)),
+    0
+  );
+  box-shadow: 0 3px 11px #10101910;
+  overflow: hidden;
+  cursor: pointer;
+}
+.window[data-interactive] .strip > li {
+  touch-action: pinch-zoom;
+}
+.window[data-interactive] .strip > li[aria-current="true"] {
+  cursor: grab;
+}
+.window[data-dragging] .strip > li {
+  cursor: grabbing;
+}
+
+.strip img,
+.strip > li::after {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+.strip img {
+  object-fit: cover;
+  object-position: center;
+  filter: blur(calc(var(--neighbor) * 2.5px));
+}
+
+.strip > li::after {
+  content: "";
+  background: linear-gradient(
+    128deg,
+    #fff4,
+    transparent 17%,
+    transparent 85%,
+    #fff3
+  );
+  box-shadow:
+    inset 0 0 0 1px #fffd,
+    inset 0 -2px 6px #0001,
+    inset 0 0 0 clamp(8px, 1.6cqh, 16px) #fff4,
+    inset 0 0 0 calc(clamp(8px, 1.6cqh, 16px) + 1px) #fffa;
+}
+
+.window[data-moving]:not([data-gl]) .strip > li {
+  filter: var(--prism);
+  will-change: transform;
+}
+.window[data-moving]:not([data-gl]) .strip img {
+  transform: scaleY(calc(1 + 0.15 * var(--power)));
+}
+
+.window canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.window[data-gl] .strip > li {
+  box-shadow: none;
+}
+.window[data-gl] .strip img,
+.window[data-gl] .strip > li::after {
+  opacity: 0;
+  filter: none;
+}
+
+.window[tabindex]:focus-visible {
+  outline: none;
+}
+/* Keyboard focus marks the viewing area, independent of the moving slides. */
+.window:focus-visible:not([data-dragging])::before,
+.window:focus-visible:not([data-dragging])::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 18px);
+  width: 3px;
+  height: 36px;
+  border-radius: 2px;
+  background: var(--red);
+  pointer-events: none;
+}
+.window:focus-visible::after {
+  right: 0;
+}
+.window:focus-visible::before {
+  left: 0;
+}
+
+@media (max-width: 760px) {
+  .strip > li {
+    /* Leave a strip of paper on each side for native page scrolling. */
+    width: min(88cqw, 56cqh);
+    height: min(73cqh, 116cqw);
+  }
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .window .strip > li,
+  .window .strip img {
+    filter: none !important;
+  }
+  .window .strip img {
+    transform: none !important;
+  }
+}

@@ -1,0 +1,49 @@
+# Локальные настройки, ключи и пароли
+.env
+.env.*
+!.env.example
+.envrc
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+secrets/
+.auth/
+
+# Каталог продавца, выгрузки заказов и резервные копии
+/catalog.json
+/orders*.json
+/orders*.csv
+/exports/
+/backups/
+/pgdata/
+/*.sql
+*.sql.gz
+*.dump
+*.sqlite*
+/docs/lan-qr.png
+
+# Сборка и тесты
+/backend/bin/
+coverage.out
+coverage/
+node_modules/
+.next/
+dist/
+.cache/
+*.tsbuildinfo
+/frontend/next-env.d.ts
+test-results/
+playwright-report/
+blob-report/
+playwright/.auth/
+*.log
+
+# ОС и редакторы
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,179 @@
+/* The backdrop shares the exact same grid area as the gallery. */
+.gallery-backdrop {
+  display: none;
+  grid-area: 1 / 2 / 2 / 3;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.gallery {
+  position: relative;
+}
+
+[data-tone="day"] .gallery-backdrop {
+  display: block;
+  inset-inline: -20%;
+  background: radial-gradient(
+    ellipse at 50% 48%,
+    #fffaf0,
+    #fbf8e952 61%,
+    transparent 75%
+  );
+}
+[data-tone="day"] .facts p {
+  color: #34413a;
+}
+[data-tone="day"] .cta {
+  color: #fffdf6;
+}
+[data-tone="day"] .stage {
+  background: radial-gradient(ellipse at 38% 30%, #fafaf4, #d6dfd3);
+  color: var(--ink);
+}
+[data-tone="day"] .pager .arrow:not(:hover) {
+  border-color: #a9b5aa;
+}
+
+.shop[data-tone="lacquer"],
+[data-palette="lacquer"] i {
+  --paper: #0e1615;
+  --ink: #f7f1df;
+  --red: #f0c684;
+  --spot: #e5b97c;
+  --sub: #bec7bb;
+  --line: #33423f;
+}
+.shop[data-tone="lacquer"] {
+  color-scheme: dark;
+}
+[data-tone="lacquer"] .logo img {
+  filter: brightness(0) saturate(100%) invert(86%) sepia(26%) saturate(652%)
+    hue-rotate(339deg);
+}
+[data-tone="lacquer"] .gallery-backdrop {
+  display: block;
+  inset-inline: -35%;
+  background: radial-gradient(
+    ellipse 50% 70% at 50% 46%,
+    #548174,
+    #203d36 50%,
+    transparent 100%
+  );
+}
+[data-tone="lacquer"] .price {
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+[data-tone="lacquer"] .facts p {
+  color: #d8d9cf;
+}
+[data-tone="lacquer"] .cta {
+  background: #ebc58a;
+  color: #161912;
+}
+[data-tone="lacquer"] .stage {
+  background: radial-gradient(ellipse at 38% 30%, #415650, #1a2724);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+[data-tone="lacquer"] .stage button {
+  color: var(--paper);
+  background: var(--ink);
+}
+[data-tone="lacquer"] .captions b {
+  color: var(--red);
+}
+[data-tone="lacquer"] .captions > div + div {
+  border-color: #fff3;
+}
+[data-tone="lacquer"] .chips button[aria-pressed="true"] {
+  background: var(--red);
+  border-color: var(--red);
+}
+
+.shop[data-tone="poster"],
+[data-palette="poster"] i {
+  --paper: #faf6ea;
+  --ink: #141312;
+  --red: #bd301a;
+  --spot: #d73920;
+  --sub: #62554b;
+  --line: #dcd5c7;
+}
+[data-tone="poster"] header,
+[data-tone="poster"] .gallery-backdrop {
+  background: var(--spot);
+  color: var(--paper);
+  border-color: #faf6ea66;
+}
+[data-tone="poster"] header {
+  --blue: var(--paper);
+}
+[data-tone="poster"] .logo img {
+  filter: brightness(0) invert(1);
+  mix-blend-mode: screen;
+}
+[data-tone="poster"] footer .logo img {
+  filter: none;
+  mix-blend-mode: normal;
+}
+[data-tone="poster"] .theme::after,
+[data-tone="poster"] header .tools b {
+  background: var(--paper);
+  color: var(--red);
+}
+[data-tone="poster"] .themes {
+  --blue: var(--red);
+}
+[data-tone="poster"] .gallery-backdrop {
+  display: block;
+}
+[data-tone="poster"] :is(h3, .card-title strong) {
+  font-weight: 800;
+}
+[data-tone="poster"] .price {
+  font-weight: 700;
+}
+[data-tone="poster"] :is(.cta, .cards .photo, .chips button, .stage) {
+  border-radius: 2px;
+}
+[data-tone="poster"] .gallery {
+  --red: var(--paper);
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-tone="poster"] header :is(a, button):hover:not(.themes button) {
+    color: var(--ink);
+  }
+  [data-tone="lacquer"] .stage button:hover {
+    background: var(--red);
+    color: var(--paper);
+  }
+}
+@media (max-width: 760px) {
+  .gallery-backdrop {
+    grid-column: 1/-1;
+  }
+  .shop[data-tone] .gallery-backdrop {
+    inset-inline: calc(-1 * var(--pad));
+  }
+  [data-tone="lacquer"] .gallery-backdrop {
+    background: radial-gradient(
+      ellipse 75% 69% at 50% 46%,
+      #548174,
+      #203d36 47%,
+      transparent 83%
+    );
+  }
+  [data-tone="poster"] .pager .scale {
+    color: var(--paper);
+  }
+  [data-tone="poster"] .pager .scale b {
+    color: inherit;
+  }
+  [data-tone="poster"] .pager .scale span::before,
+  [data-tone="poster"] .pager .arrow {
+    background: var(--paper);
+    border-color: transparent;
+  }
+}

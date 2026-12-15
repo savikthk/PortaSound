@@ -1,0 +1,24 @@
+name: audio-store-tests
+services:
+  testdb:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: test-only
+      POSTGRES_DB: audio_test
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "audio_test"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+  tests:
+    build:
+      context: ./backend
+      target: development
+    environment:
+      TEST_DATABASE_URL: postgres://postgres:test-only@testdb:5432/audio_test?sslmode=disable
+    depends_on:
+      testdb:
+        condition: service_healthy
+    command: ["sh", "-ec", "go vet ./... && go test -count=1 -v ./..."]
