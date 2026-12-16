@@ -31,7 +31,10 @@ test("PortaSound виден в шапке, подвале и кабинете п
   await page.goto("/admin");
   await expect(page).toHaveTitle("PortaSound · Кабинет продавца");
   await expect(page.getByRole("link", { name: /PortaSound/ })).toBeVisible();
-  await expect(page.getByLabel("Ключ доступа")).toHaveValue("");
+  await expect(
+    page.getByRole("heading", { name: "Подключитесь через SSH" }),
+  ).toBeVisible();
+  await expect(page.getByRole("textbox")).toHaveCount(0);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(320);

@@ -15,6 +15,7 @@ type Product struct {
 	Description string          `json:"description"`
 	Specs       json.RawMessage `json:"specs"`
 	Variants    []Variant       `json:"variants"`
+	Photo       string          `json:"photo,omitempty"`
 }
 
 type Variant struct {
@@ -46,7 +47,8 @@ func (s *Store) Catalog(ctx context.Context, f Filter) (Page, error) {
 	       jsonb_agg(jsonb_build_object(
 	           'sku',v.sku, 'label',v.label, 'connector',v.connector, 'plug',v.plug,
 	           'price_kopecks',v.price_kopecks, 'in_stock',v.stock > 0
-	       ) ORDER BY v.price_kopecks, v.sku) AS variants
+	       ) ORDER BY v.price_kopecks, v.sku) AS variants,
+	       ` + photoURL + `
 	FROM products p JOIN variants v ON v.product_slug = p.slug
 	WHERE p.active AND v.active
 	  AND ($1 = '' OR p.slug = $1)

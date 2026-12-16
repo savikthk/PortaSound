@@ -18,15 +18,23 @@ import (
 
 type api struct{ store *shop.Store }
 
-func Handler(s *shop.Store, adminToken string) http.Handler {
+func Public(s *shop.Store) http.Handler {
 	a := api{store: s}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", a.health)
 	mux.HandleFunc("GET /api/v1/products", a.catalog)
 	mux.HandleFunc("GET /api/v1/products/{slug}", a.product)
-	mux.HandleFunc("POST /api/v1/orders", a.checkout)
-	a.registerAdmin(mux, adminToken)
+	var orders budget
+	mux.HandleFunc("POST /api/v1/orders", func(w http.ResponseWriter, r *http.Request) {
+		if orders.allow(w, 60) {
+			a.checkout(w, r)
+		}
+	})
+	a.registerPhotos(mux)
+	return protect(mux)
+}
 
+func protect(mux http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -74,7 +82,11 @@ func readJSON(w http.ResponseWriter, r *http.Request, out any) bool {
 		fail(w, http.StatusUnsupportedMediaType, "json_required")
 		return false
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
+	limit := int64(16 << 10)
+	if r.URL.Path == "/api/v1/admin/products" {
+		limit = 128 << 10
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(out); err != nil || dec.Decode(new(any)) != io.EOF {
 		fail(w, http.StatusBadRequest, "invalid_json")

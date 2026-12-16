@@ -12,6 +12,7 @@ export type Product = {
   model: string;
   category: string;
   description: string;
+  photo?: string;
   specs: Record<string, string | number>;
   variants: Variant[];
 };
@@ -44,12 +45,13 @@ export const category: Record<string, string> = {
   accessory: "Аксессуары",
 };
 export const art = (p: Product, catalog = false) =>
-  artOrder.includes(p.slug)
+  p.photo ||
+  (artOrder.includes(p.slug)
     ? "/art/" +
       p.slug +
       (catalog && p.slug === "nami-reed" ? "-studio" : "") +
       ".webp"
-    : "/art/placeholder.svg";
+    : "/art/placeholder.svg");
 export const title = (p: Product) => p.brand + " " + p.model;
 export const money = (price: number) =>
   (price / 100)
@@ -59,23 +61,28 @@ export const money = (price: number) =>
     .replace(/(\d)(?=\d{3}(?:,|$))/, "$1 ") + " ₽";
 export const initial = (p: Product) =>
   p.variants.find((v) => v.in_stock) || p.variants[0];
-export const jack = (s?: string) =>
-  ({
-    "2pin-0.78": "2-pin 0,78 мм",
-    mmcx: "MMCX",
-    "3.5mm": "3,5 мм",
-    "4.4mm": "4,4 мм",
-    "usb-c": "USB-C",
-  })[s || ""] ?? s;
+const jacks = new Map([
+  ["2pin-0.78", "2-pin 0,78 мм"],
+  ["mmcx", "MMCX"],
+  ["3.5mm", "3,5 мм"],
+  ["4.4mm", "4,4 мм"],
+  ["usb-c", "USB-C"],
+]);
+export const jack = (s?: string) => jacks.get(s || "") ?? s;
 export function specs(p: Product, v: Variant) {
   const a = p.specs;
   const rows: [string, string][] = [];
-  if (a.configuration || a.driver_mm)
+  if (a.configuration || a.driver_mm || a.driver)
     rows.push([
       "Драйвер",
       a.configuration
         ? String(a.configuration)
-        : "Динамический, " + a.driver_mm + " мм",
+        : [
+            a.driver === "dynamic" ? "Динамический" : a.driver,
+            a.driver_mm && a.driver_mm + " мм",
+          ]
+            .filter(Boolean)
+            .join(", "),
     ]);
   if (a.impedance_ohm) rows.push(["Импеданс", a.impedance_ohm + " Ом"]);
   if (a.length_cm) rows.push(["Длина", a.length_cm + " см"]);
@@ -92,5 +99,23 @@ export function specs(p: Product, v: Variant) {
       "Материал",
       a.material === "foam" ? "Пена с памятью" : String(a.material),
     ]);
+  const known = new Set([
+    "configuration",
+    "driver_mm",
+    "driver",
+    "impedance_ohm",
+    "length_cm",
+    "cores",
+    "pcm_khz",
+    "output",
+    "sensitivity_db_mw",
+    "pairs",
+    "material",
+  ]);
+  for (const [label, value] of Object.entries(a)) {
+    if (!known.has(label) && !rows.some(([key]) => key === label)) {
+      rows.push([label, String(value)]);
+    }
+  }
   return rows;
 }

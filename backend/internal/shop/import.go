@@ -26,7 +26,7 @@ type stockEntry struct {
 	Connector    string   `json:"connector"`
 	Plug         string   `json:"plug"`
 	PriceKopecks int64    `json:"price_kopecks"`
-	InitialStock int      `json:"initial_stock"`
+	InitialStock int      `json:"initial_stock,omitempty"`
 	VerifiedFor  []string `json:"verified_for"`
 }
 
@@ -58,7 +58,7 @@ func (s *Store) ImportCatalog(ctx context.Context, input io.Reader) error {
 				VALUES ($1,$2,$3,$4,$5,$6)
 				ON CONFLICT (slug) DO UPDATE SET
 					brand=excluded.brand, model=excluded.model,
-					description=excluded.description, specs=excluded.specs
+					description=excluded.description, specs=excluded.specs, revision=products.revision+1
 				WHERE products.category=excluded.category`,
 				p.Slug, p.Category, p.Brand, p.Model, p.Description, p.Specs)
 			if err != nil {
@@ -97,7 +97,7 @@ func saveVariant(ctx context.Context, tx pgx.Tx, p catalogEntry, v stockEntry) e
 		return err
 	}
 	if tag.RowsAffected() != 1 {
-		return errors.New("a different model or connector needs a new SKU")
+		return fmt.Errorf("%w: a different model or connector needs a new SKU", ErrProductConflict)
 	}
 	if v.VerifiedFor == nil {
 		return nil
@@ -108,16 +108,18 @@ func saveVariant(ctx context.Context, tx pgx.Tx, p catalogEntry, v stockEntry) e
 	if _, err := tx.Exec(ctx, "DELETE FROM verified_cables WHERE cable_sku=$1", v.SKU); err != nil {
 		return err
 	}
-	for _, slug := range v.VerifiedFor {
-		tag, err := tx.Exec(ctx, `
-			INSERT INTO verified_cables(headphone_slug,cable_sku)
-			SELECT slug,$2 FROM products WHERE slug=$1 AND category IN ('iem','headphones')`, slug, v.SKU)
-		if err != nil {
-			return err
-		}
-		if tag.RowsAffected() != 1 {
-			return fmt.Errorf("unknown headphone model %q", slug)
-		}
+	if len(v.VerifiedFor) == 0 {
+		return nil
+	}
+	tag, err = tx.Exec(ctx, `
+		INSERT INTO verified_cables(headphone_slug,cable_sku)
+		SELECT slug,$2 FROM products
+		WHERE slug=ANY($1::text[]) AND category IN ('iem','headphones')`, v.VerifiedFor, v.SKU)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != int64(len(v.VerifiedFor)) {
+		return fmt.Errorf("%w: unknown or duplicate headphone model", ErrInvalidProduct)
 	}
 	return nil
 }

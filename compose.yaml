@@ -25,9 +25,11 @@ services:
       PGDATABASE: audio
       PGPASSWORD: ${DB_PASSWORD:?Run make init first}
       PGSSLMODE: disable
-      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"
+      - "127.0.0.1:${ADMIN_SSH_PORT:-2222}:2222"
+    volumes:
+      - staff:/state
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -54,5 +56,27 @@ services:
       timeout: 4s
       retries: 10
 
+  backup:
+    image: postgres:18-alpine
+    entrypoint: ["sh", "/backup.sh"]
+    command: ["schedule"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGUSER: audio
+      PGDATABASE: audio
+      PGPASSWORD: ${DB_PASSWORD:?Run make init first}
+      PGCONNECT_TIMEOUT: 10
+    volumes:
+      - ./scripts/backup.sh:/backup.sh:ro
+      - ./backups:/backups
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
 volumes:
+  staff:
   pgdata:

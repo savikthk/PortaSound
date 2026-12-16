@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -14,6 +15,7 @@ import (
 
 	"audio-store/internal/httpapi"
 	"audio-store/internal/shop"
+	"audio-store/internal/staff"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -28,6 +30,10 @@ func main() {
 func run(args []string) error {
 	if len(args) == 1 && args[0] == "health" {
 		return checkHealth()
+	}
+	accounts := staff.Directory("/state")
+	if len(args) > 0 && (args[0] == "host-key" || args[0] == "staff-add" || args[0] == "staff-revoke") {
+		return accounts.Manage(args, os.Stdin, os.Stdout)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -49,14 +55,19 @@ func run(args []string) error {
 	cancel()
 	srv := &http.Server{
 		Addr:              ":8080",
-		Handler:           httpapi.Handler(store, os.Getenv("ADMIN_TOKEN")),
+		Handler:           httpapi.Public(store),
 		ReadHeaderTimeout: 3 * time.Second,
 		ReadTimeout:       8 * time.Second,
 		WriteTimeout:      15 * time.Second,
 		IdleTimeout:       60 * time.Second,
 		MaxHeaderBytes:    16 << 10,
 	}
-	done := make(chan error, 1)
+	listener, err := net.Listen("tcp", ":2222")
+	if err != nil {
+		return err
+	}
+	done := make(chan error, 2)
+	go func() { done <- accounts.Serve(ctx, listener, httpapi.Cabinet(store, accounts)) }()
 	go func() {
 		slog.Info("PortaSound API listening", "address", srv.Addr)
 		done <- srv.ListenAndServe()

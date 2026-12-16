@@ -52,6 +52,12 @@ jobs:
         run: |
           ./node_modules/.bin/playwright install --with-deps chromium
           npm test -- --workers=1
+      - name: Verify the SSH cabinet on a disposable store
+        run: make test-admin
+      - name: Verify PostgreSQL backup and isolated restore
+        run: |
+          make backup
+          make backup-check
       - name: Stop the test store
         if: always() && hashFiles('.env') != ''
         run: docker compose down --volumes

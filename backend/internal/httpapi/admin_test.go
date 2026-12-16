@@ -46,11 +46,10 @@ func wantResponse(t *testing.T, w *httptest.ResponseRecorder, code int, out any)
 }
 
 func TestAdminAuth(t *testing.T) {
-	for _, config := range []string{"", "short", strings.Repeat("x", 513), token + " ", token + ",wrong"} {
-		h := httpapi.Handler(nil, config)
-		wantResponse(t, sellerRequest(h, "GET", "/orders", "", "", "Bearer "+config), 404, nil)
+	for _, path := range []string{"/orders", "/session", "/stock", "/products", "/stats", "/audit"} {
+		wantResponse(t, sellerRequest(httpapi.Public(nil), "GET", path, "", "", "Bearer "+token), 404, nil)
 	}
-	h := httpapi.Handler(nil, token)
+	h := httpapi.SellerFixture(nil, token)
 	valid := "Bearer " + token
 	for _, auth := range [][]string{nil, {"Basic " + token}, {"Bearer " + token + "x"}, {valid, valid}, {valid + ", " + valid}, {"Bearer  " + token}} {
 		r := sellerRequest(h, "GET", "/orders?token="+token, "", "", auth...)
@@ -66,7 +65,7 @@ func TestAdminAuth(t *testing.T) {
 
 func TestAdminOrders(t *testing.T) {
 	f := setup(t)
-	h := httpapi.Handler(f.store, token)
+	h := httpapi.SellerFixture(f.store, token)
 	var receipt shop.Receipt
 	wantResponse(t, f.order(key, cart), 201, &receipt)
 	denied := sellerRequest(h, "GET", "/orders", "", "", "Bearer invalid")
@@ -109,7 +108,7 @@ func TestAdminOrders(t *testing.T) {
 
 func TestAdminStock(t *testing.T) {
 	f := setup(t)
-	h := httpapi.Handler(f.store, token)
+	h := httpapi.SellerFixture(f.store, token)
 	get := func(path string) *httptest.ResponseRecorder {
 		return sellerRequest(h, "GET", "/stock"+path, "", "", "Bearer "+token)
 	}
@@ -166,7 +165,7 @@ func TestConcurrentAdjustments(t *testing.T) {
 	for _, sameKey := range []bool{false, true} {
 		t.Run(fmt.Sprintf("same_key_%t", sameKey), func(t *testing.T) {
 			f := setup(t)
-			h := httpapi.Handler(f.store, token)
+			h := httpapi.SellerFixture(f.store, token)
 			const n = 8
 			var wg sync.WaitGroup
 			start := make(chan struct{})
