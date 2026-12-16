@@ -15,8 +15,19 @@ case "$1" in
             echo "Задайте пароль для личного SSH-ключа. Не отправляйте его другим людям."
             ssh-keygen -t ed25519 -a 64 -f "$key" -C "PortaSound owner"
         fi
-        echo "Добавьте секрет из следующей строки в приложение-аутентификатор. Он показывается один раз."
-        docker compose exec -T api /shop staff-add owner owner < "$key.pub"
+        if registration=$(docker compose exec -T api /shop staff-add owner owner < "$key.pub" 2>&1); then
+            echo "Добавьте секрет в приложение-аутентификатор. Он показывается один раз."
+            printf '%s\n' "$registration"
+        else
+            case "$registration" in
+                *'/state/owner.json: file exists'*)
+                    echo "Владелец уже зарегистрирован. Секрет остался прежним."
+                    echo "Для входа выполните make admin. Если туннель уже работает, обновите вкладку кабинета."
+                    echo "Если секрет потерян, см. раздел «Отзыв и восстановление» в docs/admin.md."
+                    exit 0 ;;
+                *) printf '%s\n' "$registration" >&2; exit 1 ;;
+            esac
+        fi
         echo "Затем выполните make admin. Не публикуйте содержимое терминала."
         ;;
     connect)
@@ -25,8 +36,10 @@ case "$1" in
         port=${port##*:}
         host=$(docker compose exec -T api /shop host-key)
         printf '[127.0.0.1]:%s %s\n' "$port" "$host" > secrets/known_hosts
-        echo "После подключения откройте http://127.0.0.1:3100/admin. Для остановки нажмите Ctrl+C."
+        echo "Если SSH запросит passphrase, введите пароль, заданный при создании ключа. Ввод не отображается."
         exec ssh -F /dev/null -NT -o ExitOnForwardFailure=yes -o IdentitiesOnly=yes \
+            -o PermitLocalCommand=yes \
+            -o 'LocalCommand=echo "SSH подключён. Откройте http://127.0.0.1:3100/admin и введите свежий код из приложения. Оставьте терминал открытым. Для остановки нажмите Ctrl+C."' \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile=secrets/known_hosts \
             -i "$key" -p "$port" -L 127.0.0.1:3100:127.0.0.1:3100 "$login@127.0.0.1"
         ;;
