@@ -57,3 +57,7 @@ admin-revoke:
 .PHONY: test-admin
 test-admin:
 	bash scripts/test-admin.sh
+
+.PHONY: admin-qr
+admin-qr:
+	@python3 scripts/admin-qr.py

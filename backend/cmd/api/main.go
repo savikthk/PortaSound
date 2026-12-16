@@ -32,6 +32,9 @@ func run(args []string) error {
 		return checkHealth()
 	}
 	accounts := staff.Directory("/state")
+	if len(args) == 1 && args[0] == "reset-owner-totp" {
+		return accounts.ResetOwner(os.Stdin)
+	}
 	if len(args) > 0 && (args[0] == "host-key" || args[0] == "staff-add" || args[0] == "staff-revoke") {
 		return accounts.Manage(args, os.Stdin, os.Stdout)
 	}
