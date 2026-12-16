@@ -41,7 +41,7 @@ func TestResetOwner(t *testing.T) {
 		return dir.ResetOwner(bytes.NewReader(body))
 	}
 	code := codeAt(seed, time.Now().Unix()/30)
-	if reset("wrong", code) == nil || reset(string(pub), "invalid") == nil || !dir.Current(before) {
+	if reset("wrong", code) == nil || reset(string(pub), "invalid") != ErrConfirmationCode || !dir.Current(before) {
 		t.Fatal("failed setup changed owner")
 	}
 	if err = reset(string(pub), code); err != nil {

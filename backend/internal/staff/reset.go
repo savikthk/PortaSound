@@ -11,6 +11,8 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
+var ErrConfirmationCode = errors.New("неверный код, настройки не изменены")
+
 // ResetOwner is only available to operators of the local Docker console.
 // Verify enrollment before atomically replacing the file. The SSH fingerprint
 // prevents overwriting an unrelated owner's record on a different deployment.
@@ -33,7 +35,7 @@ func (d Directory) ResetOwner(in io.Reader) error {
 		return errors.New("invalid enrollment secret")
 	}
 	if _, ok := next.Match(request.Code, time.Now()); !ok {
-		return errors.New("неверный код, настройки не изменены")
+		return ErrConfirmationCode
 	}
 	data, err := json.Marshal(next)
 	if err != nil {

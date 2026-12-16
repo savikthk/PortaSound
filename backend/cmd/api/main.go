@@ -22,6 +22,10 @@ import (
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
+		if errors.Is(err, staff.ErrConfirmationCode) {
+			// admin-qr can retry this enrollment without generating a new secret.
+			os.Exit(42)
+		}
 		slog.Error("shop", "error", err)
 		os.Exit(1)
 	}
