@@ -213,3 +213,25 @@
   color: var(--paper);
   margin-bottom: 20px;
 }
+.lookup {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 16px;
+  font-size: 14px;
+}
+.lookup small {
+  color: var(--sub);
+}
+.lookup button {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  text-align: left;
+  padding: 12px 14px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.lookup button:hover,
+.lookup button:focus-visible {
+  border-color: currentColor;
+}

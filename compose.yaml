@@ -25,6 +25,17 @@ services:
       PGDATABASE: audio
       PGPASSWORD: ${DB_PASSWORD:?Run make init first}
       PGSSLMODE: disable
+      DADATA_TOKEN: "${DADATA_TOKEN:-}"
+      CDEK_ACCOUNT: "${CDEK_ACCOUNT:-}"
+      CDEK_SECRET: "${CDEK_SECRET:-}"
+      YANDEX_DELIVERY_TOKEN: "${YANDEX_DELIVERY_TOKEN:-}"
+      SHIP_POSTCODE: "${SHIP_POSTCODE:-}"
+      SHIP_LON: "${SHIP_LON:-}"
+      SHIP_LAT: "${SHIP_LAT:-}"
+      SHIP_WEIGHT_G: "${SHIP_WEIGHT_G:-}"
+      SHIP_LENGTH_CM: "${SHIP_LENGTH_CM:-}"
+      SHIP_WIDTH_CM: "${SHIP_WIDTH_CM:-}"
+      SHIP_HEIGHT_CM: "${SHIP_HEIGHT_CM:-}"
     ports:
       - "127.0.0.1:${API_PORT:-8080}:8080"
       - "127.0.0.1:${ADMIN_SSH_PORT:-2222}:2222"

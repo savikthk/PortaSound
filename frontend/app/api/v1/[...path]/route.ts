@@ -7,7 +7,15 @@ async function proxy(request: NextRequest) {
     /^\/api\/v1\/products(?:\/[a-z0-9-]+(?:\/photo)?)?$/.test(pathname);
   if (
     !(request.method === "GET" && photoOrProduct) &&
-    !(request.method === "POST" && pathname === "/api/v1/orders")
+    !(request.method === "GET" && pathname === "/api/v1/delivery") &&
+    !(
+      request.method === "POST" &&
+      [
+        "/api/v1/orders",
+        "/api/v1/delivery/suggest",
+        "/api/v1/delivery/estimate",
+      ].includes(pathname)
+    )
   ) {
     return Response.json({ error: "not_found" }, { status: 404 });
   }

@@ -53,3 +53,48 @@ for (const courier of [true, false]) {
     },
   );
 }
+
+test("Поиск дома и сброс тарифов при смене адреса", async ({ page }) => {
+  const house = { city: "г Москва", value: "г Москва, ул Тестовая, д 7" };
+  const queries = [];
+  await page.route("**/api/v1/delivery", (route) =>
+    route.fulfill({ json: { enabled: true } }),
+  );
+  await page.route("**/api/v1/delivery/*", (route) => {
+    queries.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: route.request().url().endsWith("/suggest")
+        ? [house]
+        : [
+            { name: "СДЭК", kopecks: 55125, min: 2, max: 4 },
+            { name: "Яндекс Доставка", kopecks: 79900 },
+          ],
+    });
+  });
+  await page.goto("/");
+  await page
+    .locator(".product-card")
+    .filter({ hasText: "Nami Yuki" })
+    .locator(".open-product")
+    .click();
+  const click = (name) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click(/^Добавить в корзину/);
+  await click("Перейти к оформлению");
+  await click("Курьер");
+  await page.getByLabel("Город", { exact: true }).fill("Москва");
+  const street = page.getByLabel("Адрес", { exact: true });
+  await street.fill("Тестовая 7");
+  await page.getByLabel("Квартира, подъезд, этаж").fill("кв 25");
+  await click("Найти дом");
+  await click(house.value);
+  await expect(page.getByText("СДЭК · 2–4 дн.")).toBeVisible();
+  await expect(page.getByText("Яндекс Доставка")).toBeVisible();
+  await expect(street).toHaveValue("ул Тестовая, д 7");
+  expect(queries).toEqual([
+    { query: "Москва, Тестовая 7" },
+    { query: house.value },
+  ]);
+  await street.fill("Другой дом");
+  await expect(page.getByText("Яндекс Доставка")).toHaveCount(0);
+});

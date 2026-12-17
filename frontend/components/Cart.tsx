@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, Check, Truck, Store } from "lucide-react";
 import { art, money, title, type Line, type Product } from "./catalog";
+import DeliveryAddress from "./DeliveryAddress";
 import s from "./Cart.module.css";
 
 // LAN previews over HTTP may lack randomUUID. Keep cryptographic randomness.
@@ -101,8 +102,12 @@ export default function Cart({
       );
 
     const city = String(fields.get("city") ?? "").trim();
-    const address = String(fields.get("address") ?? "").trim();
-    if (delivery === "courier" && (!city || !address))
+    const street = String(fields.get("address") ?? "").trim();
+    const details = String(fields.get("details") ?? "").trim();
+    const address = [street, details].filter(Boolean).join(", ");
+    if (address.length > 300)
+      return setError("Сократите адрес до 300 символов.");
+    if (delivery === "courier" && (!city || !street))
       return setError("Заполните город и адрес доставки.");
     const controller = new AbortController();
     request.current = controller;
@@ -322,25 +327,10 @@ export default function Cart({
           hidden={delivery !== "courier"}
           disabled={delivery !== "courier"}
         >
-          <label>
-            Город
-            <input
-              name="city"
-              autoComplete="address-level2"
-              maxLength={100}
-              required
-            />
-          </label>
-          <label>
-            Адрес
-            <input
-              name="address"
-              autoComplete="street-address"
-              placeholder="Улица, дом, квартира"
-              maxLength={300}
-              required
-            />
-          </label>
+          <DeliveryAddress
+            active={checkout && delivery === "courier"}
+            single={items.length === 1 && items[0].quantity === 1}
+          />
         </fieldset>
         <p>
           {delivery === "courier"
