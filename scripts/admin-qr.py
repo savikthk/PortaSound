@@ -14,9 +14,10 @@ def confirm(public_key, seed, label):
         code = "".join(digits.split())
         if len(code) == 6 and code.isascii() and code.isdigit():
             payload = json.dumps(dict(PublicKey=public_key, Secret=seed, Code=code))
+            # Compose run uses the image ENTRYPOINT (/shop), unlike compose exec.
             result = subprocess.run(
                 ["docker", "compose", "run", "--rm", "--no-deps", "-T",
-                 "api", "/shop", "reset-owner-totp"],
+                 "api", "reset-owner-totp"],
                 input=payload, text=True, capture_output=True,
             )
             if result.returncode == 0:
