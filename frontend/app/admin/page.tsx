@@ -14,12 +14,15 @@ import { SignIn, roles, type Session } from "./Session";
 import { request, RequestError, price, date } from "./client";
 import { Products, Editor, type Product } from "./Products";
 
+import { Purchases, Analytics } from "./Finance";
 const orderNumber = (id: string) => "№ " + id.slice(0, 8).toUpperCase();
 const sections = {
   orders: "Заказы",
   products: "Товары",
   stock: "Остатки",
   history: "История склада",
+  purchases: "Закупки",
+  analytics: "Аналитика",
   stats: "Статистика",
   audit: "Журнал",
 } as const;
@@ -191,6 +194,9 @@ function Workspace({
     ...initialQuery,
     section: readOnly ? "products" : "orders",
   });
+  const finance =
+    query.section === "purchases" || query.section === "analytics";
+  const [refresh, update] = useState(0);
   const [results, setResults] = useState<Results | null>(null);
   const [sales, setSales] = useState<Sales | null>(null);
   const [error, setError] = useState("");
@@ -200,6 +206,7 @@ function Workspace({
 
   useEffect(() => {
     const controller = new AbortController();
+    if (query.section === "purchases" || query.section === "analytics") return;
     const params = new URLSearchParams({
       limit: String(limit),
       offset: String(limit * query.page),
@@ -247,7 +254,8 @@ function Workspace({
         <nav aria-label="Кабинет продавца">
           {(Object.keys(sections) as Section[]).map((section) =>
             (section === "orders" && readOnly) ||
-            (section === "audit" && role !== "owner") ? null : (
+            (["audit", "purchases", "analytics"].includes(section) &&
+              role !== "owner") ? null : (
               <button
                 key={section}
                 type="button"
@@ -262,7 +270,11 @@ function Workspace({
       </div>
       <div className={s.heading}>
         <h1>{sections[query.section]}</h1>
-        <button type="button" className={s.link} onClick={() => open()}>
+        <button
+          type="button"
+          className={s.link}
+          onClick={() => (finance ? update((x) => x + 1) : open())}
+        >
           Обновить
         </button>
         {!readOnly && query.section === "products" && (
@@ -291,7 +303,8 @@ function Workspace({
       )}
       {query.section === "history" && (
         <p className={s.muted}>
-          Ручные корректировки склада. Сначала показаны последние операции.
+          Приёмки и ручные корректировки склада. Сначала показаны последние
+          операции.
         </p>
       )}
       {notice && (
@@ -304,7 +317,13 @@ function Workspace({
           {error}
         </p>
       )}
-      {!results && !sales && !error && (
+      {query.section === "purchases" && (
+        <Purchases token={token} logout={logout} refresh={refresh} />
+      )}
+      {query.section === "analytics" && (
+        <Analytics token={token} logout={logout} refresh={refresh} />
+      )}
+      {!finance && !results && !sales && !error && (
         <p className={s.empty} role="status">
           Загрузка…
         </p>
@@ -386,6 +405,8 @@ const empty: Record<Section, string> = {
   history: "Корректировок пока нет.",
   audit: "В журнале пока нет записей.",
   stats: "Нет данных.",
+  purchases: "",
+  analytics: "",
 };
 
 type Sales = Record<Status, number> & {
@@ -814,7 +835,9 @@ function Operation({ token, action, close, logout }: DialogProps) {
               />
             </label>
             <p className={s.muted}>
-              Причина останется в истории. Не указывайте данные покупателей.
+              Поступление вручную не учитывает себестоимость. Для новой партии
+              используйте «Закупки» в кабинете владельца. Не указывайте данные
+              покупателей.
             </p>
           </>
         ) : (

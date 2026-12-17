@@ -88,8 +88,15 @@ func TestCabinet(t *testing.T) {
 		}
 		if role == "owner" {
 			call("/audit", "", 200)
+			call("/purchases", "", 200)
+			call("/analytics?from=2026-01-01&to=2026-01-31", "", 200)
+			call("/analytics?from=2026-01-01&to=2026-01-31&to=2026-02-01", "", 400)
 		} else {
 			call("/audit", "", 403)
+			call("/purchases", "", 403)
+			call("/purchases", "{}", 403)
+			call("/cny", "", 403)
+			call("/analytics", "", 403)
 		}
 		call("/logout", "{}", 200)
 		call("/products", "", 401)

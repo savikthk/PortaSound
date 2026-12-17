@@ -21,3 +21,9 @@ func SellerFixture(store *shop.Store, token string) http.Handler {
 		admin.ServeHTTP(w, r)
 	}))
 }
+
+func FinanceFixture(store *shop.Store, rate currentRate) http.Handler {
+	mux := http.NewServeMux()
+	api{store: store}.registerFinance(mux, rate)
+	return protect(mux)
+}

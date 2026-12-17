@@ -64,7 +64,7 @@ try {
     Артикул: "BUD-1",
     "Название варианта": "Белый",
     "Цена, ₽": "999,90",
-    "Начальный остаток, шт.": "3",
+    "Начальный остаток, шт.": "0",
   })) {
     await page.getByLabel(name, { exact: true }).fill(value);
   }
@@ -79,6 +79,57 @@ try {
   const picture = await fetch(store + product.photo);
   assert.equal(picture.headers.get("content-type"), "image/jpeg");
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/v1/admin/cny", (route) =>
+    route.fulfill({ status: 503, json: { error: "rate_unavailable" } }),
+  );
+  await button("Закупки").click();
+  await page.getByLabel("Товар и вариант").selectOption("BUD-1");
+  await page.getByLabel("Валюта и курс").selectOption("manual");
+  await page.getByLabel("Рублей за 1 ¥").fill("12,5");
+  await page.getByLabel("Цена за штуку, ¥").fill("40");
+  await page.getByLabel("Количество, шт.").fill("2");
+  await page.getByLabel("Расходы на партию, ₽").fill("80");
+  await expect(page.getByText(/^540\s*₽$/)).toBeVisible();
+  await button("Принять на склад").click();
+  await expect(page.getByText(/Закупка BUD-1 записана/)).toBeVisible();
+  await expect(page.getByText(/540\s*₽ за шт/)).toBeVisible();
+  const order = await fetch(store + "/api/v1/orders", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Idempotency-Key": crypto.randomUUID(),
+    },
+    body: JSON.stringify({
+      name: "Тест",
+      phone: "+79000000000",
+      delivery: "pickup",
+      items: [
+        { sku: "BUD-1", quantity: 1, expected_unit_price_kopecks: 99990 },
+      ],
+    }),
+  });
+  assert.equal(order.status, 201);
+  await button("Заказы").click();
+  await button("Завершить").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Завершить", exact: true })
+    .click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await button("Аналитика").click();
+  await button("7 дней").click();
+  await expect(page.getByText("Валовая прибыль")).toBeVisible();
+  await expect(page.getByText(/^459,90\s*₽$/)).toBeVisible();
+  await expect(page.getByText(/^1\s*080\s*₽$/)).toBeVisible();
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  );
+  const downloading = page.waitForEvent("download");
+  await button("Скачать CSV ↓").click();
+  assert.match((await downloading).suggestedFilename(), /^PortaSound-.*\.csv$/);
+  await button("Товары").click();
   await button("Изменить Test Bud").click();
   await page.getByLabel("Показывать на витрине").uncheck();
   await button("Сохранить товар").click();
@@ -90,7 +141,9 @@ try {
   ).toBeVisible();
   await button("Выйти").click();
   await expect(page.getByLabel("Код из приложения")).toBeVisible();
-  console.log("SSH, TOTP, catalog, photo visibility, audit and logout passed.");
+  console.log(
+    "SSH, TOTP, catalog, purchases, sale, profit, CSV, photo visibility, audit and logout passed.",
+  );
 } finally {
   await browser.close();
 }

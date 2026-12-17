@@ -78,7 +78,7 @@ func canAccess(role, pattern string) bool {
 	case "GET /api/v1/admin/orders", "POST /api/v1/admin/orders/{id}", "POST /api/v1/admin/stock",
 		"POST /api/v1/admin/products", "POST /api/v1/admin/products/{slug}/photo":
 		return role == "owner" || role == "manager"
-	case "GET /api/v1/admin/audit":
+	case "GET /api/v1/admin/audit", "GET /api/v1/admin/cny", "GET /api/v1/admin/purchases", "POST /api/v1/admin/purchases", "GET /api/v1/admin/analytics":
 		return role == "owner"
 	}
 	return false
@@ -245,6 +245,7 @@ func Cabinet(store *shop.Store, directory staff.Directory) func(staff.Account) h
 					"POST /api/v1/admin/products":              "Сохранение товара",
 					"POST /api/v1/admin/products/{slug}/photo": "Фотография товара",
 					"POST /api/v1/admin/stock":                 "Остаток",
+					"POST /api/v1/admin/purchases":             "Закупка",
 				}[pattern]
 				parts := strings.Split(strings.TrimPrefix(path, adminPrefix), "/")
 				target := ""

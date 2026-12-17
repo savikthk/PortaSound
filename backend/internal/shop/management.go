@@ -91,7 +91,11 @@ func (s *Store) SetOrderStatus(ctx context.Context, id, status string) error {
 				return err
 			}
 			for _, item := range r.Items {
-				if _, err := tx.Exec(ctx, "UPDATE variants SET stock=stock+$2 WHERE sku=$1", item.SKU, item.Quantity); err != nil {
+				if _, err := tx.Exec(ctx, `
+					UPDATE variants v SET stock=v.stock+i.quantity,
+						costed_stock=v.costed_stock+i.costed_quantity,
+						cost_kopecks=v.cost_kopecks+i.cost_kopecks
+					FROM order_items i WHERE i.order_id=$1 AND i.sku=$2 AND v.sku=i.sku`, id, item.SKU); err != nil {
 					return err
 				}
 			}
