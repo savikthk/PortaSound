@@ -111,7 +111,7 @@ func (s *Store) AdjustStock(ctx context.Context, key string, input Adjustment) (
 			var reserved int64
 			err = tx.QueryRow(ctx, `SELECT COALESCE(sum(i.quantity),0)
 				FROM order_items i JOIN orders o ON o.id=i.order_id
-				WHERE i.sku=$1 AND o.status='new'`, input.SKU).Scan(&reserved)
+				WHERE i.sku=$1 AND o.status IN ('new','processing')`, input.SKU).Scan(&reserved)
 			if err != nil {
 				return err
 			}

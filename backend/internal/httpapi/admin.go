@@ -1,29 +1,17 @@
 package httpapi
 
 import (
-	"crypto/sha256"
-	"crypto/subtle"
 	"errors"
-	"log/slog"
+
 	"net/http"
 	"net/url"
-	"regexp"
+
 	"strconv"
-	"strings"
 
 	"audio-store/internal/shop"
 )
 
-var tokenPattern = regexp.MustCompile(`^[A-Za-z0-9._~+/-]+={0,2}$`)
-
-func (a api) registerAdmin(mux *http.ServeMux, token string) {
-	if token == "" {
-		return
-	}
-	if len(token) < 32 || len(token) > 512 || !tokenPattern.MatchString(token) {
-		slog.Warn("admin routes disabled: invalid ADMIN_TOKEN configuration")
-		return
-	}
+func (a api) adminRoutes() *http.ServeMux {
 	admin := http.NewServeMux()
 	admin.HandleFunc("GET /api/v1/admin/orders", a.orders)
 	admin.HandleFunc("POST /api/v1/admin/orders/{id}", a.closeOrder)
@@ -31,18 +19,10 @@ func (a api) registerAdmin(mux *http.ServeMux, token string) {
 	admin.HandleFunc("POST /api/v1/admin/stock", a.adjustStock)
 	admin.HandleFunc("GET /api/v1/admin/stock/adjustments", a.stockChanges)
 
-	expected := sha256.Sum256([]byte(token))
-	mux.HandleFunc("/api/v1/admin/", func(w http.ResponseWriter, r *http.Request) {
-		scheme, value, ok := strings.Cut(r.Header.Get("Authorization"), " ")
-		got := sha256.Sum256([]byte(value))
-		if len(r.Header.Values("Authorization")) != 1 || !ok || !strings.EqualFold(scheme, "Bearer") ||
-			subtle.ConstantTimeCompare(got[:], expected[:]) != 1 {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="seller"`)
-			fail(w, http.StatusUnauthorized, "unauthorized")
-			return
-		}
-		admin.ServeHTTP(w, r)
-	})
+	a.registerProducts(admin)
+	admin.HandleFunc("GET /api/v1/admin/stats", a.stats)
+	admin.HandleFunc("GET /api/v1/admin/audit", a.audit)
+	return admin
 }
 
 type listParams struct {
@@ -62,7 +42,7 @@ func parseList(query string, orders bool) (listParams, error) {
 		}
 		switch key {
 		case "status":
-			if !orders || (values[0] != "new" && values[0] != "completed" && values[0] != "cancelled") {
+			if !orders || !shop.ValidOrderStatus(values[0]) {
 				return p, errFilter
 			}
 			p.status = values[0]
@@ -115,7 +95,7 @@ func (a api) closeOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
-	err := a.store.CloseOrder(r.Context(), id, body.Status)
+	err := a.store.SetOrderStatus(r.Context(), id, body.Status)
 	switch {
 	case errors.Is(err, shop.ErrInvalidOrder):
 		fail(w, http.StatusBadRequest, "invalid_order")
@@ -123,9 +103,12 @@ func (a api) closeOrder(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, "order_not_found")
 	case errors.Is(err, shop.ErrClosed):
 		fail(w, http.StatusConflict, "order_closed")
+	case errors.Is(err, shop.ErrInvalidTransition):
+		fail(w, http.StatusConflict, "invalid_transition")
 	case err != nil:
 		serverError(w, err)
 	default:
+		auditObject(w, id+" · "+body.Status)
 		respond(w, http.StatusOK, map[string]string{"id": id, "status": body.Status})
 	}
 }
@@ -169,8 +152,10 @@ func (a api) adjustStock(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		serverError(w, err)
 	case created:
+		auditObject(w, input.SKU)
 		respond(w, http.StatusCreated, change)
 	default:
+		auditObject(w, input.SKU)
 		respond(w, http.StatusOK, change)
 	}
 }

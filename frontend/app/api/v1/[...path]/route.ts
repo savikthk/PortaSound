@@ -3,21 +3,18 @@ import { origin } from "../../../../server";
 
 async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  const photoOrProduct =
+    /^\/api\/v1\/products(?:\/[a-z0-9-]+(?:\/photo)?)?$/.test(pathname);
   if (
-    !/^\/api\/v1\/(products(?:\/[a-z0-9-]+)?|orders|admin\/(?:orders(?:\/[a-f0-9-]+)?|stock(?:\/adjustments)?))$/.test(
-      pathname,
-    )
+    !(request.method === "GET" && photoOrProduct) &&
+    !(request.method === "POST" && pathname === "/api/v1/orders")
   ) {
     return Response.json({ error: "not_found" }, { status: 404 });
   }
   const headers = new Headers();
-  for (const header of ["content-type", "idempotency-key", "authorization"]) {
+  for (const header of ["content-type", "idempotency-key"]) {
     const value = request.headers.get(header);
-    if (
-      value &&
-      (header !== "authorization" || pathname.startsWith("/api/v1/admin/"))
-    )
-      headers.set(header, value);
+    if (value) headers.set(header, value);
   }
   try {
     const upstream = await fetch(origin + pathname + search, {
@@ -34,12 +31,7 @@ async function proxy(request: NextRequest) {
         "Content-Type":
           upstream.headers.get("content-type") || "application/json",
         "Cache-Control": "no-store",
-        ...(upstream.status === 401
-          ? {
-              "WWW-Authenticate":
-                upstream.headers.get("WWW-Authenticate") || "Bearer",
-            }
-          : {}),
+        "X-Content-Type-Options": "nosniff",
       },
     });
   } catch {

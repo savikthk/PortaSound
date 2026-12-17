@@ -10,13 +10,23 @@ import {
 import s from "./admin.module.css";
 import { storeName } from "../../brand";
 
+import { SignIn, roles, type Session } from "./Session";
+import { request, RequestError, price, date } from "./client";
+import { Products, Editor, type Product } from "./Products";
+
+const orderNumber = (id: string) => "№ " + id.slice(0, 8).toUpperCase();
 const sections = {
   orders: "Заказы",
+  products: "Товары",
   stock: "Остатки",
-  history: "История",
+  history: "История склада",
+  stats: "Статистика",
+  audit: "Журнал",
 } as const;
 const statuses = {
   new: "Новые",
+  processing: "В обработке",
+  shipped: "Отправленные",
   completed: "Завершённые",
   cancelled: "Отменённые",
 } as const;
@@ -55,122 +65,137 @@ type Change = {
   reason: string;
 };
 type Action =
-  | { kind: "completed" | "cancelled"; order: Order }
-  | { kind: "adjust"; item: Stock };
+  { kind: Transition; order: Order } | { kind: "adjust"; item: Stock };
 type Query = { section: Section; status: Status; page: number };
-type Results = { items: Order[] | Stock[] | Change[]; has_more: boolean };
-const initialQuery: Query = { section: "orders", status: "new", page: 0 };
-const errors: Record<string, string> = {
-  unauthorized: "Ключ не принят. Проверьте его и войдите снова.",
-  disabled:
-    "Кабинет недоступен. Проверьте, настроен ли ключ продавца на сервере.",
-  order_closed: "Заказ уже закрыт. Обновите список заказов.",
-  order_not_found: "Заказ не найден. Обновите список заказов.",
-  sku_not_found: "Артикул не найден. Обновите остатки.",
-  stock_conflict:
-    "Изменение выходит за допустимые пределы. Обновите остатки и проверьте количество.",
-  invalid_adjustment: "Проверьте количество и причину корректировки.",
-  idempotency_key_reused:
-    "Этот запрос уже использован для другой операции. Проверьте историю.",
-  invalid_order: "Не удалось изменить заказ. Проверьте его статус.",
-  invalid_filter: "Не удалось применить фильтр. Выберите другой раздел.",
-  invalid_json: "Сервер не принял формат данных.",
-  offline: "Нет ответа от сервера. Проверьте подключение и повторите запрос.",
+type Results = {
+  items: Order[] | Stock[] | Change[] | Product[] | AuditEvent[];
+  has_more: boolean;
 };
-
-class RequestError extends Error {
-  constructor(
-    public code: string,
-    public uncertain = false,
-  ) {
-    super(
-      errors[code] ?? "Сервер не смог обработать запрос. Повторите попытку.",
-    );
-  }
-}
-
-async function request(
-  token: string,
-  path: string,
-  signal: AbortSignal,
-  body?: object,
-  key?: string,
-) {
-  try {
-    const response = await fetch("/api/v1/admin/" + path, {
-      method: body ? "POST" : "GET",
-      mode: "same-origin",
-      credentials: "omit",
-      cache: "no-store",
-      redirect: "error",
-      signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]),
-      headers: {
-        Authorization: "Bearer " + token,
-        ...(body && { "Content-Type": "application/json" }),
-        ...(key && { "Idempotency-Key": key }),
-      },
-      body: body && JSON.stringify(body),
-    });
-    if (response.status === 401) throw new RequestError("unauthorized");
-    const result = await response.json().catch(() => null);
-    if (!response.ok) {
-      const code =
-        response.status === 404 && !result?.error ? "disabled" : result?.error;
-      throw new RequestError(code || "unavailable", response.status >= 500);
-    }
-    if (!result || (!body && !Array.isArray(result.items)))
-      throw new RequestError("offline", true);
-    return result;
-  } catch (error) {
-    if (error instanceof RequestError) throw error;
-    throw new RequestError("offline", true);
-  }
-}
-
-const price = (amount: number) =>
-  (amount / 100).toLocaleString("ru-RU", {
-    style: "currency",
-    currency: "RUB",
-    minimumFractionDigits: 0,
-  });
-const date = (value: string) =>
-  new Date(value).toLocaleString("ru-RU", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-const orderNumber = (id: string) => "№ " + id.slice(0, 8).toUpperCase();
-
+const initialQuery: Query = { section: "orders", status: "new", page: 0 };
 export default function Admin() {
-  const [token, setToken] = useState("");
-  const [signedIn, setSignedIn] = useState(false);
-  const [query, setQuery] = useState(initialQuery);
+  const [session, setSession] = useState<Session | null>(null);
+  const [notice, setNotice] = useState("");
+  const logout = useCallback((message = "") => {
+    setSession(null);
+    setNotice(message);
+  }, []);
+  const [tunneled, setTunneled] = useState(false);
+  useEffect(() => setTunneled(window.location.host === "127.0.0.1:3100"), []);
+
+  const endSession = useCallback(
+    (message = "") => {
+      // Clear customer data even if the SSH tunnel has already closed.
+      if (session)
+        void fetch("/api/v1/admin/logout", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + session.token },
+          mode: "same-origin",
+          credentials: "omit",
+          redirect: "error",
+          keepalive: true,
+        }).catch(() => {});
+      logout(message);
+    },
+    [session, logout],
+  );
+
+  useEffect(() => {
+    if (!session) return;
+    let timer: number;
+    let deadline: number;
+    const clear = () => endSession();
+    const expired = () => endSession("Сеанс завершён. Войдите снова.");
+    const refresh = () => {
+      window.clearTimeout(timer);
+      deadline = Date.now() + 30 * 60 * 1000;
+      timer = window.setTimeout(expired, 30 * 60 * 1000);
+    };
+    const check = () => {
+      if (Date.now() >= deadline) expired();
+    };
+    refresh();
+    window.addEventListener("pagehide", clear);
+    window.addEventListener("admin-response", refresh);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pagehide", clear);
+      window.removeEventListener("admin-response", refresh);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [session, endSession]);
+
+  const logo = (
+    <>
+      <img src="/icon.svg" width="32" height="32" alt="" />
+      {storeName}
+    </>
+  );
+  return (
+    <main className={s.shell}>
+      <header className={s.head}>
+        {tunneled ? (
+          <span className={s.brand}>{logo}</span>
+        ) : (
+          <a
+            className={s.brand}
+            href="/"
+            aria-label={storeName + ", в магазин"}
+          >
+            {logo}
+          </a>
+        )}
+        {session ? (
+          <>
+            <span className={s.identity}>
+              {session.name} · {roles[session.role]}
+            </span>
+            <button
+              type="button"
+              className={s.link}
+              onClick={() => endSession()}
+            >
+              Выйти
+            </button>
+          </>
+        ) : (
+          !tunneled && (
+            <a className={s.link} href="/">
+              ← В магазин
+            </a>
+          )
+        )}
+      </header>
+      {session ? (
+        <Workspace session={session} logout={logout} />
+      ) : (
+        <SignIn onLogin={setSession} notice={notice} />
+      )}
+    </main>
+  );
+}
+
+function Workspace({
+  session,
+  logout,
+}: {
+  session: Session;
+  logout: (message: string) => void;
+}) {
+  const { token, role } = session;
+  const readOnly = role === "viewer";
+  const [query, setQuery] = useState<Query>({
+    ...initialQuery,
+    section: readOnly ? "products" : "orders",
+  });
   const [results, setResults] = useState<Results | null>(null);
+  const [sales, setSales] = useState<Sales | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [action, setAction] = useState<Action | null>(null);
-  const loginInput = useRef<HTMLInputElement>(null);
-
-  const logout = useCallback((message = "") => {
-    setToken("");
-    setSignedIn(false);
-    setResults(null);
-    setQuery(initialQuery);
-    setAction(null);
-    setNotice("");
-    setError(message);
-    if (loginInput.current) loginInput.current.value = "";
-  }, []);
+  const [editor, setEditor] = useState<Product | "new" | null>(null);
 
   useEffect(() => {
-    const clear = () => logout();
-    window.addEventListener("pagehide", clear);
-    return () => {
-      window.removeEventListener("pagehide", clear);
-    };
-  }, [logout]);
-
-  useEffect(() => {
-    if (!token) return;
     const controller = new AbortController();
     const params = new URLSearchParams({
       limit: String(limit),
@@ -179,212 +204,294 @@ export default function Admin() {
     if (query.section === "orders") params.set("status", query.status);
     const route =
       query.section === "history" ? "stock/adjustments" : query.section;
-    request(token, route + "?" + params, controller.signal)
-      .then((data: Results) => {
+    request(
+      token,
+      route === "stats" ? route : route + "?" + params,
+      controller.signal,
+    )
+      .then((data) => {
         if (controller.signal.aborted) return;
+        if (query.section === "stats") {
+          setSales(data);
+          return;
+        }
+        if (!Array.isArray(data.items)) throw new RequestError("offline");
         if (!data.items.length && query.page > 0) {
           setQuery({ ...query, page: query.page - 1 });
           return;
         }
-        setSignedIn(true);
         setResults(data);
       })
       .catch((failure: RequestError) => {
         if (controller.signal.aborted) return;
-        if (failure.code === "unauthorized" || failure.code === "disabled")
-          logout(failure.message);
-        else {
-          setError(failure.message);
-          if (loginInput.current) setToken("");
-        }
+        if (failure.endsSession) logout(failure.message);
+        else setError(failure.message);
       });
     return () => controller.abort();
   }, [token, query, logout]);
-
-  function signIn(event: FormEvent) {
-    event.preventDefault();
-    const input = loginInput.current;
-    if (!input || token) return;
-    const value = input.value.trim();
-    input.value = "";
-    if (
-      !/^[\w.~+\/-]+={0,2}$/.test(value) ||
-      value.length < 32 ||
-      value.length > 512
-    ) {
-      setError("Проверьте ключ продавца. Введите его целиком без пробелов.");
-      input.focus();
-      return;
-    }
-    setError("");
-    setToken(value);
-  }
 
   function open(next: Partial<Query> = {}, message = "") {
     setNotice(message);
     setError("");
     setResults(null);
+    setSales(null);
     setQuery({ ...query, ...next });
   }
 
   return (
-    <main className={s.shell}>
-      <header className={s.head}>
-        <a className={s.brand} href="/" aria-label={`${storeName}, в магазин`}>
-          {storeName}
-        </a>
-        {signedIn ? (
-          <button type="button" className={s.link} onClick={() => logout()}>
-            Выйти
+    <>
+      <div className={s.toolbar}>
+        <nav aria-label="Кабинет продавца">
+          {(Object.keys(sections) as Section[]).map((section) =>
+            (section === "orders" && readOnly) ||
+            (section === "audit" && role !== "owner") ? null : (
+              <button
+                key={section}
+                type="button"
+                aria-current={section === query.section ? "page" : undefined}
+                onClick={() => open({ section, page: 0 })}
+              >
+                {sections[section]}
+              </button>
+            ),
+          )}
+        </nav>
+      </div>
+      <div className={s.heading}>
+        <h1>{sections[query.section]}</h1>
+        <button type="button" className={s.link} onClick={() => open()}>
+          Обновить
+        </button>
+        {!readOnly && query.section === "products" && (
+          <button
+            type="button"
+            className={s.primary}
+            onClick={() => setEditor("new")}
+          >
+            Добавить товар
           </button>
-        ) : (
-          <a className={s.link} href="/">
-            ← В магазин
-          </a>
         )}
-      </header>
-
-      {!signedIn ? (
-        <form
-          className={s.login}
-          method="post"
-          autoComplete="off"
-          onSubmit={signIn}
-        >
-          <h1>Кабинет продавца</h1>
-          <label className={s.field}>
-            Ключ доступа
-            <input
-              ref={loginInput}
-              type="password"
-              autoComplete="off"
-              required
-              spellCheck={false}
-              autoCapitalize="off"
-              readOnly={!!token}
-              aria-describedby="privacy"
-            />
-          </label>
-          <p id="privacy" className={s.muted}>
-            После обновления страницы потребуется войти снова.
-          </p>
-          {error && (
-            <p className={s.error} role="alert">
-              {error}
-            </p>
-          )}
-          <button className={s.primary} type="submit" disabled={!!token}>
-            {token ? "Проверка…" : "Войти"}
-          </button>
-        </form>
-      ) : (
-        <>
-          <div className={s.toolbar}>
-            <nav aria-label="Кабинет продавца">
-              {(Object.keys(sections) as Section[]).map((section) => (
-                <button
-                  key={section}
-                  type="button"
-                  aria-current={section === query.section ? "page" : undefined}
-                  onClick={() => open({ section, page: 0 })}
-                >
-                  {sections[section]}
-                </button>
-              ))}
-            </nav>
-            <button type="button" className={s.link} onClick={() => open()}>
-              Обновить
+      </div>
+      {query.section === "orders" && (
+        <div className={s.statuses} role="group" aria-label="Статус заказа">
+          {(Object.keys(statuses) as Status[]).map((status) => (
+            <button
+              key={status}
+              type="button"
+              aria-pressed={status === query.status}
+              onClick={() => open({ status, page: 0 })}
+            >
+              {statuses[status]}
             </button>
-          </div>
-          <h1 className={s.sr}>{sections[query.section]}</h1>
-          {query.section === "orders" && (
-            <div className={s.statuses} role="group" aria-label="Статус заказа">
-              {(Object.keys(statuses) as Status[]).map((status) => (
-                <button
-                  key={status}
-                  type="button"
-                  aria-pressed={status === query.status}
-                  onClick={() => open({ status, page: 0 })}
-                >
-                  {statuses[status]}
-                </button>
-              ))}
-            </div>
-          )}
-          {query.section === "history" && (
-            <p className={s.muted}>
-              Ручные корректировки склада. Сначала показаны последние операции.
-            </p>
-          )}
-          {notice && (
-            <p className={s.success} role="status">
-              {notice}
-            </p>
-          )}
-          {error && (
-            <p className={s.error} role="alert">
-              {error}
-            </p>
-          )}
-          {!results && !error && (
-            <p className={s.empty} role="status">
-              Загрузка…
-            </p>
-          )}
-          {results &&
-            (results.items.length === 0 ? (
-              <p className={s.empty} role="status">
-                {query.section === "orders"
-                  ? "Нет заказов с этим статусом."
-                  : query.section === "stock"
-                    ? "На складе пока нет товаров."
-                    : "Корректировок пока нет."}
-              </p>
-            ) : query.section === "orders" ? (
-              <Orders orders={results.items as Order[]} onAction={setAction} />
-            ) : query.section === "stock" ? (
-              <Inventory
-                items={results.items as Stock[]}
-                onAction={setAction}
-              />
-            ) : (
-              <History changes={results.items as Change[]} />
-            ))}
-          {results && (results.has_more || query.page > 0) && (
-            <nav aria-label="Страницы" className={s.pagination}>
-              <button
-                type="button"
-                disabled={!query.page}
-                onClick={() => open({ page: query.page - 1 })}
-              >
-                ← Назад
-              </button>
-              <span>Страница {query.page + 1}</span>
-              <button
-                type="button"
-                disabled={!results.has_more}
-                onClick={() => open({ page: query.page + 1 })}
-              >
-                Дальше →
-              </button>
-            </nav>
-          )}
-          {action && (
-            <Operation
-              token={token}
-              action={action}
-              logout={logout}
-              close={(message) => {
-                setAction(null);
-                if (message) open({}, message);
-              }}
-            />
-          )}
-        </>
+          ))}
+        </div>
       )}
-    </main>
+      {query.section === "history" && (
+        <p className={s.muted}>
+          Ручные корректировки склада. Сначала показаны последние операции.
+        </p>
+      )}
+      {notice && (
+        <p className={s.success} role="status">
+          {notice}
+        </p>
+      )}
+      {error && (
+        <p className={s.error} role="alert">
+          {error}
+        </p>
+      )}
+      {!results && !sales && !error && (
+        <p className={s.empty} role="status">
+          Загрузка…
+        </p>
+      )}
+      {sales && <Statistics sales={sales} />}
+      {results &&
+        (results.items.length === 0 ? (
+          <p className={s.empty} role="status">
+            {empty[query.section]}
+          </p>
+        ) : query.section === "orders" ? (
+          <Orders orders={results.items as Order[]} onAction={setAction} />
+        ) : query.section === "stock" ? (
+          <Inventory
+            items={results.items as Stock[]}
+            readOnly={readOnly}
+            onAction={setAction}
+          />
+        ) : query.section === "products" ? (
+          <Products
+            products={results.items as Product[]}
+            token={token}
+            edit={readOnly ? undefined : setEditor}
+          />
+        ) : query.section === "audit" ? (
+          <Audit events={results.items as AuditEvent[]} />
+        ) : (
+          <History changes={results.items as Change[]} />
+        ))}
+      {results && (results.has_more || query.page > 0) && (
+        <nav aria-label="Страницы" className={s.pagination}>
+          <button
+            type="button"
+            disabled={!query.page}
+            onClick={() => open({ page: query.page - 1 })}
+          >
+            ← Назад
+          </button>
+          <span>Страница {query.page + 1}</span>
+          <button
+            type="button"
+            disabled={!results.has_more}
+            onClick={() => open({ page: query.page + 1 })}
+          >
+            Дальше →
+          </button>
+        </nav>
+      )}
+      {action && (
+        <Operation
+          token={token}
+          action={action}
+          logout={logout}
+          close={(message) => {
+            setAction(null);
+            if (message) open({}, message);
+          }}
+        />
+      )}
+      {editor && (
+        <Editor
+          token={token}
+          product={editor === "new" ? undefined : editor}
+          logout={logout}
+          close={(message) => {
+            setEditor(null);
+            if (message) open({}, message);
+          }}
+        />
+      )}
+    </>
   );
 }
+
+const empty: Record<Section, string> = {
+  orders: "Нет заказов с этим статусом.",
+  products: "В каталоге пока нет товаров.",
+  stock: "На складе пока нет товаров.",
+  history: "Корректировок пока нет.",
+  audit: "В журнале пока нет записей.",
+  stats: "Нет данных.",
+};
+
+type Sales = Record<Status, number> & {
+  units_sold: number;
+  revenue_kopecks: number;
+};
+
+function Statistics({ sales }: { sales: Sales }) {
+  const max = Math.max(
+    1,
+    ...Object.keys(statuses).map((status) => sales[status as Status]),
+  );
+  return (
+    <div className={s.stats}>
+      <div>
+        <h2>Выручка за всё время</h2>
+        <strong>{price(sales.revenue_kopecks)}</strong>
+        <p>Продано товаров · {sales.units_sold} шт.</p>
+        <p className={s.muted}>В сумме учтены только завершённые заказы.</p>
+      </div>
+      <div>
+        <h2>Заказы по статусам</h2>
+        {(Object.keys(statuses) as Status[]).map((status) => (
+          <div key={status} className={s.metric}>
+            <span>{statuses[status]}</span>
+            <div aria-hidden="true">
+              <div style={{ width: (sales[status] / max) * 100 + "%" }} />
+            </div>
+            <strong>{sales[status]}</strong>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+type AuditEvent = {
+  actor: string;
+  action: string;
+  target: string;
+  created_at: string;
+  status: number;
+};
+
+function Audit({ events }: { events: AuditEvent[] }) {
+  return (
+    <table className={s.table}>
+      <thead>
+        <tr>
+          <th>Дата и время</th>
+          <th>Сотрудник</th>
+          <th>Действие</th>
+          <th>Код ответа</th>
+          <th>Объект</th>
+        </tr>
+      </thead>
+      <tbody>
+        {events.map((event, i) => (
+          <tr key={i}>
+            <td>
+              <time dateTime={event.created_at}>{date(event.created_at)}</time>
+            </td>
+            <td data-field="Сотрудник">{event.actor}</td>
+            <td data-field="Действие" className={s.long}>
+              {event.action}
+            </td>
+            <td data-field="Код ответа">{event.status || "Нет результата"}</td>
+            <td data-field="Объект">{event.target || "—"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+type Transition = Exclude<Status, "new">;
+const nextStatus: Record<Status, Transition[]> = {
+  new: ["processing", "completed", "cancelled"],
+  processing: ["shipped", "completed", "cancelled"],
+  shipped: ["completed"],
+  completed: [],
+  cancelled: [],
+};
+const buttons = {
+  processing: "В обработку",
+  shipped: "Отправлен",
+  completed: "Завершить",
+  cancelled: "Отменить заказ",
+};
+const confirmation = {
+  processing: "Взять заказ в обработку?",
+  shipped: "Заказ отправлен?",
+  completed: "Завершить заказ?",
+  cancelled: "Отменить заказ?",
+};
+const confirmationText = {
+  processing:
+    "Товары останутся в резерве. Вы сможете подтвердить отправку или отменить заказ.",
+  shipped:
+    "Подтвердите передачу в доставку. После отправки заказ можно только завершить.",
+  completed: "Товары останутся списанными. Вернуть заказ в новые будет нельзя.",
+  cancelled: "Товары вернутся в продажу. Восстановить заказ будет нельзя.",
+};
+const statusMessage = {
+  processing: " в обработке.",
+  shipped: " отправлен.",
+  completed: " завершён.",
+  cancelled: " отменён. Товары возвращены на склад.",
+};
 
 type OnAction = { onAction: (action: Action) => void };
 
@@ -418,22 +525,18 @@ function Orders({ orders, onAction }: OnAction & { orders: Order[] }) {
           </ul>
           <div className={s.summary}>
             <strong>{price(order.total_kopecks)}</strong>
-            {order.status === "new" && (
+            {nextStatus[order.status].length > 0 && (
               <div className={s.actions}>
-                <button
-                  type="button"
-                  className={s.primary}
-                  onClick={() => onAction({ kind: "completed", order })}
-                >
-                  Завершить
-                </button>
-                <button
-                  type="button"
-                  className={s.link}
-                  onClick={() => onAction({ kind: "cancelled", order })}
-                >
-                  Отменить заказ
-                </button>
+                {nextStatus[order.status].map((kind, i) => (
+                  <button
+                    key={kind}
+                    type="button"
+                    className={i === 0 ? s.primary : s.link}
+                    onClick={() => onAction({ kind, order })}
+                  >
+                    {buttons[kind]}
+                  </button>
+                ))}
               </div>
             )}
           </div>
@@ -443,7 +546,11 @@ function Orders({ orders, onAction }: OnAction & { orders: Order[] }) {
   );
 }
 
-function Inventory({ items, onAction }: OnAction & { items: Stock[] }) {
+function Inventory({
+  items,
+  onAction,
+  readOnly,
+}: OnAction & { items: Stock[]; readOnly: boolean }) {
   return (
     <table className={s.table}>
       <thead>
@@ -452,7 +559,7 @@ function Inventory({ items, onAction }: OnAction & { items: Stock[] }) {
           <th>Артикул</th>
           <th>Цена</th>
           <th>Доступно</th>
-          <th aria-label="Действия" />
+          {!readOnly && <th aria-label="Действия" />}
         </tr>
       </thead>
       <tbody>
@@ -472,16 +579,18 @@ function Inventory({ items, onAction }: OnAction & { items: Stock[] }) {
             <td data-field="Доступно">
               <strong>{item.stock} шт.</strong>
             </td>
-            <td>
-              <button
-                type="button"
-                className={s.link}
-                aria-label={"Изменить остаток " + item.sku}
-                onClick={() => onAction({ kind: "adjust", item })}
-              >
-                Изменить
-              </button>
-            </td>
+            {!readOnly && (
+              <td>
+                <button
+                  type="button"
+                  className={s.link}
+                  aria-label={"Изменить остаток " + item.sku}
+                  onClick={() => onAction({ kind: "adjust", item })}
+                >
+                  Изменить
+                </button>
+              </td>
+            )}
           </tr>
         ))}
       </tbody>
@@ -551,11 +660,7 @@ function Operation({ token, action, close, logout }: DialogProps) {
       Math.abs(delta) <= 1_000_000 &&
       action.item.stock + delta >= 0 &&
       reason.trim().length > 0);
-  const title = adjustment
-    ? "Изменить остаток"
-    : action.kind === "completed"
-      ? "Завершить заказ?"
-      : "Отменить заказ?";
+  const title = adjustment ? "Изменить остаток" : confirmation[action.kind];
 
   useEffect(() => {
     const node = dialog.current!;
@@ -604,13 +709,7 @@ function Operation({ token, action, close, logout }: DialogProps) {
           { status: action.kind },
         );
         if (!abort.signal.aborted)
-          close(
-            "Заказ " +
-              orderNumber(order.id) +
-              (action.kind === "completed"
-                ? " завершён."
-                : " отменён. Товары возвращены на склад."),
-          );
+          close("Заказ " + orderNumber(order.id) + statusMessage[action.kind]);
       }
     } catch (caught) {
       if (abort.signal.aborted) return;
@@ -618,7 +717,7 @@ function Operation({ token, action, close, logout }: DialogProps) {
         caught instanceof RequestError
           ? caught
           : new RequestError("unavailable");
-      if (failure.code === "unauthorized" || failure.code === "disabled") {
+      if (failure.endsSession) {
         logout(failure.message);
         return;
       }
@@ -714,11 +813,7 @@ function Operation({ token, action, close, logout }: DialogProps) {
               Заказ {orderNumber(action.order.id)} ·{" "}
               {price(action.order.total_kopecks)}
             </p>
-            <p>
-              {action.kind === "completed"
-                ? "Товары останутся списанными. Вернуть заказ в новые будет нельзя."
-                : "Товары вернутся в продажу. Восстановить заказ будет нельзя."}
-            </p>
+            <p>{confirmationText[action.kind]}</p>
           </>
         )}
         {error && (
@@ -746,9 +841,7 @@ function Operation({ token, action, close, logout }: DialogProps) {
                 ? "Повторить запрос"
                 : adjustment
                   ? "Сохранить"
-                  : action.kind === "completed"
-                    ? "Завершить"
-                    : "Отменить заказ"}
+                  : buttons[action.kind]}
           </button>
         </div>
       </form>

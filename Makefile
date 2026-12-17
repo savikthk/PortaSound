@@ -5,10 +5,6 @@ init:
 		set -eu; umask 077; password=$$(openssl rand -hex 24); \
 		printf 'DB_PASSWORD=%s\nAPI_PORT=8080\n' "$$password" > .env; \
 	fi
-	@if ! grep -q '^ADMIN_TOKEN=' .env; then \
-		set -eu; token=$$(openssl rand -hex 32); \
-		printf 'ADMIN_TOKEN=%s\n' "$$token" >> .env; \
-	fi
 
 up: init
 	docker compose up --build -d --wait
@@ -38,3 +34,30 @@ logs:
 
 down:
 	docker compose down
+
+.PHONY: backup backup-check
+backup:
+	docker compose run --rm --no-deps -T backup once
+
+backup-check:
+	bash scripts/backup-check.sh
+
+.PHONY: admin-setup admin admin-add admin-revoke
+# Pass staff data as environment variables, never as shell source.
+export LOGIN ROLE PUBKEY
+admin-setup:
+	@sh scripts/admin.sh setup
+admin:
+	@sh scripts/admin.sh connect
+admin-add:
+	@sh scripts/admin.sh add
+admin-revoke:
+	@sh scripts/admin.sh revoke
+
+.PHONY: test-admin
+test-admin:
+	bash scripts/test-admin.sh
+
+.PHONY: admin-qr
+admin-qr:
+	@python3 scripts/admin-qr.py

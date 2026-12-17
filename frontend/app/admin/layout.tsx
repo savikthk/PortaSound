@@ -1,3 +1,4 @@
+import "../fonts.css";
 import type { Metadata } from "next";
 import { storeName } from "../../brand";
 

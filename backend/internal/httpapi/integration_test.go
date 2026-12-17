@@ -57,7 +57,7 @@ func setup(t *testing.T) fixture {
 	check(t, err)
 	defer seed.Close()
 	check(t, store.ImportCatalog(ctx, seed))
-	return fixture{db, store, httpapi.Handler(store, "")}
+	return fixture{db, store, httpapi.Public(store)}
 }
 
 func check(t *testing.T, err error) {

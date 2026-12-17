@@ -7,7 +7,18 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-var ErrOrderNotFound = errors.New("order not found")
+var (
+	ErrOrderNotFound     = errors.New("order not found")
+	ErrInvalidTransition = errors.New("invalid order transition")
+)
+
+func ValidOrderStatus(status string) bool {
+	switch status {
+	case "new", "processing", "shipped", "completed", "cancelled":
+		return true
+	}
+	return false
+}
 
 // Keep contact information out of public receipts.
 type ManagedOrder struct {
@@ -17,15 +28,19 @@ type ManagedOrder struct {
 }
 
 func (s *Store) OpenOrders(ctx context.Context) ([]ManagedOrder, error) {
-	return s.Orders(ctx, "new", 0, 0)
+	return s.listOrders(ctx, []string{"new", "processing", "shipped"}, 0, 0)
 }
 
-// Orders serves the seller UI and the local CLI. The CLI uses limit 0 for all rows.
 func (s *Store) Orders(ctx context.Context, status string, limit, offset int) ([]ManagedOrder, error) {
+	return s.listOrders(ctx, []string{status}, limit, offset)
+}
+
+// The local CLI uses limit 0 for all open orders.
+func (s *Store) listOrders(ctx context.Context, statuses []string, limit, offset int) ([]ManagedOrder, error) {
 	rows, err := s.db.Query(ctx, `
 		WITH page AS (
 			SELECT id,status,created_at,customer_name,phone FROM orders
-			WHERE status = $1 ORDER BY created_at,id
+			WHERE status = ANY($1::text[]) ORDER BY created_at,id
 			LIMIT NULLIF($2::integer,0) OFFSET $3
 		)
 		SELECT o.id::text, o.status, o.created_at,
@@ -33,7 +48,7 @@ func (s *Store) Orders(ctx context.Context, status string, limit, offset int) ([
 		       sum(i.quantity * i.unit_price_kopecks)::bigint, o.customer_name, o.phone
 		FROM page o JOIN order_items i ON i.order_id = o.id
 		GROUP BY o.id, o.status, o.created_at, o.customer_name, o.phone
-		ORDER BY o.created_at, o.id`, status, limit, offset)
+		ORDER BY o.created_at, o.id`, statuses, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -41,7 +56,14 @@ func (s *Store) Orders(ctx context.Context, status string, limit, offset int) ([
 }
 
 func (s *Store) CloseOrder(ctx context.Context, id, status string) error {
-	if !uuidPattern.MatchString(id) || (status != "completed" && status != "cancelled") {
+	if status != "completed" && status != "cancelled" {
+		return ErrInvalidOrder
+	}
+	return s.SetOrderStatus(ctx, id, status)
+}
+
+func (s *Store) SetOrderStatus(ctx context.Context, id, status string) error {
+	if !uuidPattern.MatchString(id) || !ValidOrderStatus(status) || status == "new" {
 		return ErrInvalidOrder
 	}
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
@@ -53,8 +75,12 @@ func (s *Store) CloseOrder(ctx context.Context, id, status string) error {
 		if err != nil || current == status {
 			return err
 		}
-		if current != "new" {
+		if current == "completed" || current == "cancelled" {
 			return ErrClosed
+		}
+		// In-person pickup can complete directly. Never release stock already shipped.
+		if (current == "new" && status == "shipped") || (current == "shipped" && status != "completed") {
+			return ErrInvalidTransition
 		}
 		if status == "cancelled" {
 			r := Receipt{ID: id}
@@ -67,7 +93,10 @@ func (s *Store) CloseOrder(ctx context.Context, id, status string) error {
 				}
 			}
 		}
-		_, err = tx.Exec(ctx, "UPDATE orders SET status=$2, closed_at=now() WHERE id=$1", id, status)
+		_, err = tx.Exec(ctx, `
+			UPDATE orders SET status=$2,
+				closed_at=CASE WHEN $2 IN ('completed','cancelled') THEN clock_timestamp() END
+			WHERE id=$1`, id, status)
 		return err
 	})
 }

@@ -19,6 +19,7 @@ const server = createServer((req, res) => {
   const path = req.url.split("?")[0];
   const read = ["GET","HEAD"].includes(req.method) && (
     ["/","/icon.svg","/favicon.ico","/api/v1/products"].includes(path) ||
+    /^\/api\/v1\/products\/[a-z0-9-]+\/photo$/.test(path) ||
     /^\/(?:_next\/static|art)\/[a-zA-Z0-9._\/-]+$/.test(path) && !path.includes("..")
   );
   const order = req.method === "POST" && path === "/api/v1/orders" &&
