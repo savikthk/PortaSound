@@ -19,10 +19,27 @@ compose exec -T api /shop import < backend/testdata/demo.json
 compose exec -T api /shop import < backend/testdata/studio.json
 ssh-keygen -q -t ed25519 -N '' -f "$tmp/test"
 printf '[127.0.0.1]:12222 %s\n' "$(compose exec -T api /shop host-key)" > "$tmp/known_hosts"
-seed=$(compose exec -T api /shop staff-add tester owner < "$tmp/test.pub" | tail -1)
+compose exec -T api /shop staff-add owner owner < "$tmp/test.pub" >/dev/null
+# Use the actual Compose command from admin-qr, scoped to this disposable project.
+seed=$(COMPOSE_PROJECT_NAME="$project" python3 - "$tmp/test.pub" <<'PYTHON'
+import base64, hashlib, hmac, runpy, secrets, struct, sys, time
+from pathlib import Path
+from unittest.mock import patch
+
+secret = secrets.token_bytes(20)
+seed = base64.b32encode(secret).decode("ascii")
+counter = struct.pack(">Q", int(time.time()) // 30)
+digest = hmac.new(secret, counter, hashlib.sha1).digest()
+offset = digest[-1] & 15
+code = (int.from_bytes(digest[offset:offset+4], "big") & 0x7fffffff) % 1000000
+with patch("getpass.getpass", return_value=f"{code:06d}"):
+    runpy.run_path("scripts/admin-qr.py")["confirm"](Path(sys.argv[1]).read_text(), seed, "test")
+print(seed)
+PYTHON
+)
 ssh -F /dev/null -NT -o ExitOnForwardFailure=yes -o BatchMode=yes -o IdentitiesOnly=yes \
     -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$tmp/known_hosts" \
-    -i "$tmp/test" -p 12222 -L 127.0.0.1:3100:127.0.0.1:3100 tester@127.0.0.1 &
+    -i "$tmp/test" -p 12222 -L 127.0.0.1:3100:127.0.0.1:3100 owner@127.0.0.1 &
 tunnel=$!
 for i in {1..30}; do
     kill -0 "$tunnel"
@@ -31,6 +48,6 @@ for i in {1..30}; do
 done
 kill -0 "$tunnel"
 printf '%s' "$seed" | node frontend/admin-check.mjs
-compose exec -T api /shop staff-revoke tester
+compose exec -T api /shop staff-revoke owner
 test "$(curl -s -w '%{http_code}' -o /dev/null http://127.0.0.1:3100/api/v1/admin/session)" = 403
 echo "SSH account revocation verified."
