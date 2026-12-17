@@ -53,7 +53,19 @@ export default function Store({ products, verified }: Props) {
     [loaded, load] = useState(false);
   const [start, select] = useState<Selection>(() => choose(products));
   const dialog = useRef<HTMLDialogElement>(null);
-  const close = () => open(null);
+  const [checkout, setCheckout] = useState(false);
+  const close = () => {
+    setCheckout(false);
+    open(null);
+  };
+  useEffect(() => {
+    if (panel?.type === "cart" && dialog.current) {
+      dialog.current.scrollTop = 0;
+      dialog.current
+        .querySelector<HTMLElement>("#dialog-name")
+        ?.focus({ preventScroll: true });
+    }
+  }, [checkout]);
   useEffect(() => {
     try {
       const saved = JSON.parse(readSetting("cart") || "[]");
@@ -193,14 +205,20 @@ export default function Store({ products, verified }: Props) {
         }}
       >
         <div className="title-row">
-          <h3 id="dialog-name">{detail ? title(detail.product) : "Корзина"}</h3>
+          <h3 id="dialog-name" tabIndex={-1}>
+            {detail
+              ? title(detail.product)
+              : checkout
+                ? "Оформление"
+                : "Корзина"}
+          </h3>
           <button aria-label="Закрыть" onClick={close}>
             <X />
           </button>
         </div>
         {panelType === "cart" && (
           <Cart
-            {...{ products, items, close }}
+            {...{ products, items, close, checkout, setCheckout }}
             clear={() => save([])}
             change={(s, d) =>
               save(
