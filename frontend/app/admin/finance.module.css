@@ -1,0 +1,151 @@
+.entry,
+.fields,
+.period,
+.lot {
+  display: grid;
+  align-items: start;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+}
+.entry {
+  gap: clamp(20px, 4vw, 70px);
+}
+.fields {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+}
+.full {
+  grid-column: 1/-1;
+}
+.exchange {
+  font-size: 14px;
+}
+.exchange button {
+  min-height: 28px;
+}
+.bill {
+  background: #e2ebdf;
+  border-radius: 20px;
+  padding: clamp(16px, 2.4vw, 34px);
+  overflow-wrap: anywhere;
+}
+.bill h2 {
+  font-size: 16px;
+  font-weight: 550;
+}
+.bill > strong {
+  font-size: clamp(30px, 3vw, 48px);
+  font-weight: 600;
+  letter-spacing: -0.05em;
+  color: var(--leaf);
+}
+.bill button {
+  margin-top: 16px;
+  width: 100%;
+}
+.bill dl,
+.profit dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  padding-block: 16px;
+  border-block: 1px solid var(--rule);
+}
+.bill dd,
+.profit dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 650;
+}
+h2.title {
+  font-size: 22px;
+  font-weight: 620;
+  letter-spacing: -0.04em;
+  margin: 38px 0 16px;
+}
+.lot {
+  grid-template-columns: 1.6fr 1.3fr 1fr 1fr;
+  border-top: 1px solid var(--rule);
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+}
+.lot > :last-child {
+  text-align: right;
+}
+.period {
+  grid-template-columns: 175px 175px 1fr auto;
+  align-items: end;
+  margin-bottom: 26px;
+}
+.period > div {
+  margin: 0;
+}
+.chart {
+  height: 110px;
+  display: flex;
+  align-items: end;
+  gap: 1px;
+  margin-top: 24px;
+}
+.chart div {
+  background: var(--leaf);
+  flex: 1;
+  min-width: 0;
+  border-radius: 4px 4px 0 0;
+}
+.chart div:hover {
+  background: #ba5137;
+}
+.axis,
+.days div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  padding: 8px 0;
+  color: var(--faint);
+}
+.days {
+  margin-top: 12px;
+  max-height: 300px;
+  overflow: auto;
+}
+.days summary {
+  cursor: pointer;
+  color: var(--leaf);
+}
+.days div {
+  border-top: 1px solid var(--rule);
+}
+@media (max-width: 900px) {
+  .entry {
+    grid-template-columns: 1fr;
+  }
+  .period,
+  .lot {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .period > div {
+    grid-column: 1/-1;
+  }
+  .lot > :nth-child(even) {
+    text-align: right;
+  }
+  .period label input {
+    padding: 0 6px;
+    font-size: 14px;
+  }
+}
+@media (max-width: 520px) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .lot {
+    font-size: 14px;
+  }
+}

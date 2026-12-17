@@ -147,13 +147,13 @@ func (s *Store) Place(ctx context.Context, key string, c Checkout) (Receipt, boo
 func reserve(ctx context.Context, tx pgx.Tx, orderID string, item CartItem) error {
 	var price int64
 	var product, label string
+	var available inventory
 	err := tx.QueryRow(ctx, `
-		UPDATE variants v SET stock = v.stock - $2
-		FROM products p
-		WHERE v.sku = $1 AND v.product_slug = p.slug
-		  AND v.active AND p.active AND v.stock >= $2
-		RETURNING v.price_kopecks, p.brand || ' ' || p.model, v.label`,
-		item.SKU, item.Quantity).Scan(&price, &product, &label)
+		SELECT v.price_kopecks, p.brand || ' ' || p.model, v.label, v.stock, v.costed_stock, v.cost_kopecks
+		FROM variants v JOIN products p ON v.product_slug = p.slug
+		WHERE v.sku = $1 AND v.active AND p.active AND v.stock >= $2
+		FOR NO KEY UPDATE OF v`, item.SKU, item.Quantity).
+		Scan(&price, &product, &label, &available.stock, &available.known, &available.cost)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrUnavailable
 	}
@@ -163,9 +163,15 @@ func reserve(ctx context.Context, tx pgx.Tx, orderID string, item CartItem) erro
 	if item.ExpectedPrice != price {
 		return ErrPriceChanged
 	}
+	known, cost := available.withdrawal(item.Quantity)
+	if _, err := tx.Exec(ctx, `UPDATE variants SET stock=stock-$2, costed_stock=costed_stock-$3,
+		cost_kopecks=cost_kopecks-$4 WHERE sku=$1`, item.SKU, item.Quantity, known, cost); err != nil {
+		return err
+	}
 	_, err = tx.Exec(ctx, `
-		INSERT INTO order_items(order_id, sku, product_name, variant_label, unit_price_kopecks, quantity)
-		VALUES ($1,$2,$3,$4,$5,$6)`, orderID, item.SKU, product, label, price, item.Quantity)
+		INSERT INTO order_items(order_id, sku, product_name, variant_label, unit_price_kopecks,
+			quantity, costed_quantity, cost_kopecks)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`, orderID, item.SKU, product, label, price, item.Quantity, known, cost)
 	return err
 }
 

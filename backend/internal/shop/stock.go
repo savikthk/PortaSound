@@ -55,8 +55,11 @@ func (s *Store) Stock(ctx context.Context, limit, offset int) ([]StockItem, erro
 
 func (s *Store) StockChanges(ctx context.Context, limit, offset int) ([]StockChange, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT sku, delta, reason, stock, created_at
-		FROM stock_adjustments
+		SELECT sku, delta, reason, stock, created_at FROM (
+			SELECT sku, delta, reason, stock, created_at, idempotency_key FROM stock_adjustments
+			UNION ALL
+			SELECT sku, quantity, 'Закупка', stock, created_at, idempotency_key FROM purchases
+		) movements
 		ORDER BY created_at DESC, idempotency_key LIMIT $1 OFFSET $2`, limit, offset)
 	if err != nil {
 		return nil, err
@@ -94,36 +97,11 @@ func (s *Store) AdjustStock(ctx context.Context, key string, input Adjustment) (
 			return err
 		}
 
-		var old int64
-		err = tx.QueryRow(ctx, "SELECT stock FROM variants WHERE sku=$1 FOR NO KEY UPDATE", input.SKU).Scan(&old)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrUnknownSKU
-		}
+		next, err := adjustInventory(ctx, tx, input.SKU, input.Delta, 0)
 		if err != nil {
 			return err
 		}
-		next := old + int64(input.Delta)
-		if next < 0 || next > math.MaxInt32 {
-			return ErrStockConflict
-		}
-		if input.Delta > 0 {
-			// A later cancellation must be able to return every currently reserved unit.
-			var reserved int64
-			err = tx.QueryRow(ctx, `SELECT COALESCE(sum(i.quantity),0)
-				FROM order_items i JOIN orders o ON o.id=i.order_id
-				WHERE i.sku=$1 AND o.status IN ('new','processing')`, input.SKU).Scan(&reserved)
-			if err != nil {
-				return err
-			}
-			if next+reserved > math.MaxInt32 {
-				return ErrStockConflict
-			}
-		}
-
-		if _, err := tx.Exec(ctx, "UPDATE variants SET stock=$2 WHERE sku=$1", input.SKU, next); err != nil {
-			return err
-		}
-		change = StockChange{Adjustment: input, Stock: int(next)}
+		change = StockChange{Adjustment: input, Stock: next}
 		created = true
 		return tx.QueryRow(ctx, `INSERT INTO stock_adjustments(idempotency_key,sku,delta,reason,stock)
 			VALUES ($1,$2,$3,$4,$5) RETURNING created_at`,
@@ -133,4 +111,61 @@ func (s *Store) AdjustStock(ctx context.Context, key string, input Adjustment) (
 		return StockChange{}, false, err
 	}
 	return change, created, nil
+}
+
+type inventory struct {
+	stock, known int
+	cost         int64
+}
+
+// Consume unpriced units first. Known units use their moving average, rounded
+// to kopecks per withdrawal. The final unit takes the exact remaining balance.
+func (i inventory) withdrawal(quantity int) (int, int64) {
+	units := quantity - (i.stock - i.known)
+	if units <= 0 {
+		return 0, 0
+	}
+	k, n := int64(i.known), int64(units)
+	return units, i.cost/k*n + (i.cost%k*n+k/2)/k
+}
+
+// Positive corrections without a purchase add unpriced stock. All callers lock
+// the variant before reading its cost basis or calculating reservation headroom.
+func adjustInventory(ctx context.Context, tx pgx.Tx, sku string, delta int, purchaseCost int64) (int, error) {
+	var old inventory
+	err := tx.QueryRow(ctx, `SELECT stock,costed_stock,cost_kopecks FROM variants
+		WHERE sku=$1 FOR NO KEY UPDATE`, sku).Scan(&old.stock, &old.known, &old.cost)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, ErrUnknownSKU
+	}
+	if err != nil {
+		return 0, err
+	}
+	next := int64(old.stock) + int64(delta)
+	if next < 0 || next > math.MaxInt32 {
+		return 0, ErrStockConflict
+	}
+	if delta > 0 {
+		// A later cancellation must be able to return every currently reserved unit.
+		var reserved int64
+		err = tx.QueryRow(ctx, `SELECT COALESCE(sum(i.quantity),0)
+			FROM order_items i JOIN orders o ON o.id=i.order_id
+			WHERE i.sku=$1 AND o.status IN ('new','processing')`, sku).Scan(&reserved)
+		if err != nil {
+			return 0, err
+		}
+		if next+reserved > math.MaxInt32 {
+			return 0, ErrStockConflict
+		}
+		if purchaseCost > 0 {
+			old.known += delta
+			old.cost += purchaseCost
+		}
+	} else {
+		known, cost := old.withdrawal(-delta)
+		old.known -= known
+		old.cost -= cost
+	}
+	_, err = tx.Exec(ctx, "UPDATE variants SET stock=$2,costed_stock=$3,cost_kopecks=$4 WHERE sku=$1", sku, next, old.known, old.cost)
+	return int(next), err
 }

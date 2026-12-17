@@ -1,6 +1,11 @@
 const errors: Record<string, string> = {
   unauthorized: "Сеанс завершён. Войдите снова.",
   disabled: "Подключение недоступно. Проверьте SSH-туннель.",
+  invalid_period: "Проверьте даты. Период должен быть не длиннее 366 дней.",
+  invalid_purchase: "Проверьте цену, курс, количество и расходы на партию.",
+  rate_unavailable:
+    "Не удалось получить курс ЦБ. Повторите запрос или укажите свой курс.",
+  rate_changed: "Курс ЦБ изменился. Обновите курс и проверьте итог.",
   invalid_transition: "Нельзя сменить статус. Обновите список заказов.",
   forbidden: "Для этого действия недостаточно прав.",
   rate_limit: "Слишком много попыток. Подождите минуту и попробуйте снова.",
@@ -91,7 +96,7 @@ export const price = (amount: number) =>
   (amount / 100).toLocaleString("ru-RU", {
     style: "currency",
     currency: "RUB",
-    minimumFractionDigits: 0,
+    minimumFractionDigits: amount % 100 ? 2 : 0,
   });
 export const date = (value: string) =>
   new Date(value).toLocaleString("ru-RU", {

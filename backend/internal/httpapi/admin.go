@@ -8,6 +8,7 @@ import (
 
 	"strconv"
 
+	"audio-store/internal/cny"
 	"audio-store/internal/shop"
 )
 
@@ -20,6 +21,7 @@ func (a api) adminRoutes() *http.ServeMux {
 	admin.HandleFunc("GET /api/v1/admin/stock/adjustments", a.stockChanges)
 
 	a.registerProducts(admin)
+	a.registerFinance(admin, cny.New().Current)
 	admin.HandleFunc("GET /api/v1/admin/stats", a.stats)
 	admin.HandleFunc("GET /api/v1/admin/audit", a.audit)
 	return admin
