@@ -23,8 +23,11 @@ func ValidOrderStatus(status string) bool {
 // Keep contact information out of public receipts.
 type ManagedOrder struct {
 	Receipt
-	Name  string `json:"name"`
-	Phone string `json:"phone"`
+	Name     string `json:"name"`
+	Phone    string `json:"phone"`
+	Delivery string `json:"delivery,omitempty"`
+	City     string `json:"city,omitempty"`
+	Address  string `json:"address,omitempty"`
 }
 
 func (s *Store) OpenOrders(ctx context.Context) ([]ManagedOrder, error) {
@@ -39,15 +42,15 @@ func (s *Store) Orders(ctx context.Context, status string, limit, offset int) ([
 func (s *Store) listOrders(ctx context.Context, statuses []string, limit, offset int) ([]ManagedOrder, error) {
 	rows, err := s.db.Query(ctx, `
 		WITH page AS (
-			SELECT id,status,created_at,customer_name,phone FROM orders
+			SELECT id,status,created_at,customer_name,phone,delivery,city,address FROM orders
 			WHERE status = ANY($1::text[]) ORDER BY created_at,id
 			LIMIT NULLIF($2::integer,0) OFFSET $3
 		)
 		SELECT o.id::text, o.status, o.created_at,
 		       jsonb_agg(to_jsonb(i) - 'order_id' ORDER BY i.sku),
-		       sum(i.quantity * i.unit_price_kopecks)::bigint, o.customer_name, o.phone
+		       sum(i.quantity * i.unit_price_kopecks)::bigint, o.customer_name, o.phone, o.delivery, o.city, o.address
 		FROM page o JOIN order_items i ON i.order_id = o.id
-		GROUP BY o.id, o.status, o.created_at, o.customer_name, o.phone
+		GROUP BY o.id, o.status, o.created_at, o.customer_name, o.phone, o.delivery, o.city, o.address
 		ORDER BY o.created_at, o.id`, statuses, limit, offset)
 	if err != nil {
 		return nil, err

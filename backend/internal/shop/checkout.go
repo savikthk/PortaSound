@@ -32,6 +32,10 @@ type Checkout struct {
 	Name  string     `json:"name"`
 	Phone string     `json:"phone"`
 	Items []CartItem `json:"items"`
+	// Omit empty fields to preserve the request hashes of existing orders.
+	Delivery string `json:"delivery,omitempty"`
+	City     string `json:"city,omitempty"`
+	Address  string `json:"address,omitempty"`
 }
 
 type CartItem struct {
@@ -63,6 +67,20 @@ func (c *Checkout) normalize() error {
 		!phonePattern.MatchString(c.Phone) || len(c.Items) < 1 || len(c.Items) > 30 {
 		return ErrInvalidOrder
 	}
+	c.City, c.Address = strings.TrimSpace(c.City), strings.TrimSpace(c.Address)
+	switch c.Delivery {
+	case "", "pickup":
+		if c.City != "" || c.Address != "" {
+			return ErrInvalidOrder
+		}
+	case "courier":
+		if c.City == "" || c.Address == "" || utf8.RuneCountInString(c.City) > 100 || utf8.RuneCountInString(c.Address) > 300 ||
+			strings.IndexFunc(c.City+c.Address, unicode.IsControl) >= 0 {
+			return ErrInvalidOrder
+		}
+	default:
+		return ErrInvalidOrder
+	}
 	// The same SKU order keeps the hash stable and avoids locking rows in opposite order.
 	slices.SortFunc(c.Items, func(a, b CartItem) int { return strings.Compare(a.SKU, b.SKU) })
 	for i, item := range c.Items {
@@ -90,11 +108,11 @@ func (s *Store) Place(ctx context.Context, key string, c Checkout) (Receipt, boo
 	var created bool
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `
-			INSERT INTO orders(idempotency_key, request_hash, customer_name, phone)
-			VALUES ($1,$2,$3,$4)
+			INSERT INTO orders(idempotency_key, request_hash, customer_name, phone, delivery, city, address)
+			VALUES ($1,$2,$3,$4,$5,$6,$7)
 			ON CONFLICT (idempotency_key) DO NOTHING
 			RETURNING id::text, status, created_at`,
-			key, hash[:], c.Name, c.Phone).Scan(&receipt.ID, &receipt.Status, &receipt.CreatedAt)
+			key, hash[:], c.Name, c.Phone, c.Delivery, c.City, c.Address).Scan(&receipt.ID, &receipt.Status, &receipt.CreatedAt)
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
 			// A conflicting INSERT waits for the original transaction to commit or roll back.

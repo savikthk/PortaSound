@@ -39,6 +39,9 @@ type Order = {
   created_at: string;
   name: string;
   phone: string;
+  delivery?: "pickup" | "courier";
+  city?: string;
+  address?: string;
   total_kopecks: number;
   items: {
     sku: string;
@@ -509,6 +512,13 @@ function Orders({ orders, onAction }: OnAction & { orders: Order[] }) {
             <a className={s.link} href={"tel:" + order.phone}>
               {order.phone}
             </a>
+            <span className={s.muted} style={{ overflowWrap: "anywhere" }}>
+              {order.delivery === "courier"
+                ? "Курьер · " + order.city + ", " + order.address
+                : order.delivery === "pickup"
+                  ? "Самовывоз"
+                  : "Получение согласовать"}
+            </span>
           </div>
           <ul className={s.lines}>
             {order.items.map((item) => (

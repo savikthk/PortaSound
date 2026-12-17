@@ -31,6 +31,7 @@ func Public(s *shop.Store) http.Handler {
 		}
 	})
 	a.registerPhotos(mux)
+	deliveryConfig().register(mux)
 	return protect(mux)
 }
 

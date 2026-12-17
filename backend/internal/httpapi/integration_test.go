@@ -286,3 +286,24 @@ func TestLastPair(t *testing.T) {
 		})
 	}
 }
+
+func TestDelivery(t *testing.T) {
+	f := setup(t)
+	order := func(fields string) string { return "{" + fields + "," + cart[1:] }
+	for _, invalid := range []string{`"delivery":"courier","city":"Тест"`, `"delivery":"pickup","address":"Дом"`, `"delivery":"unknown"`, `"delivery":"courier","city":" ","address":"Дом"`} {
+		wantResponse(t, f.order(key, order(invalid)), 400, nil)
+	}
+	body := order(`"delivery":"courier","city":" Москва ","address":"Тестовая 7"`)
+	w := f.order(key, body)
+	wantResponse(t, w, 201, nil)
+	if strings.Contains(w.Body.String(), "Тестовая") || strings.Contains(w.Body.String(), "Москва") {
+		t.Fatal("delivery information leaked")
+	}
+	wantResponse(t, f.order(key, body), 200, nil)
+	wantResponse(t, f.order(key, order(`"delivery":"pickup"`)), 409, nil)
+	list, err := f.store.OpenOrders(t.Context())
+	check(t, err)
+	if len(list) != 1 || list[0].City != "Москва" || list[0].Address != "Тестовая 7" || list[0].Delivery != "courier" {
+		t.Fatal("seller delivery fields missing")
+	}
+}

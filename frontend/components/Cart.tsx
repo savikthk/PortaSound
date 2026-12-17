@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowLeft, Check, Truck, Store } from "lucide-react";
 import { art, money, title, type Line, type Product } from "./catalog";
+import DeliveryAddress from "./DeliveryAddress";
 import s from "./Cart.module.css";
 
 // LAN previews over HTTP may lack randomUUID. Keep cryptographic randomness.
@@ -10,8 +12,16 @@ function checkoutKey(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 15) | 64;
   bytes[8] = (bytes[8] & 63) | 128;
-  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join("-");
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(
+    "",
+  );
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20),
+  ].join("-");
 }
 
 type Props = {
@@ -20,6 +30,8 @@ type Props = {
   change: (sku: string, delta: number) => void;
   clear: () => void;
   close: () => void;
+  checkout: boolean;
+  setCheckout: (next: boolean) => void;
 };
 
 // Retain only the cart signature and retry key if the drawer closes mid-request.
@@ -33,8 +45,17 @@ const errors: Record<string, string> = {
     "Этот заказ уже был отправлен с другими данными. Уточните его статус у продавца.",
 };
 
-export default function Cart({ items, products, change, clear, close }: Props) {
+export default function Cart({
+  items,
+  products,
+  change,
+  clear,
+  close,
+  checkout,
+  setCheckout,
+}: Props) {
   const request = useRef<AbortController | null>(null);
+  const [delivery, choose] = useState<"pickup" | "courier">("pickup");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [receipt, setReceipt] = useState<{
@@ -67,7 +88,7 @@ export default function Cart({ items, products, change, clear, close }: Props) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (request.current || blocked || !items.length) return;
+    if (!checkout || request.current || blocked || !items.length) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
     const name = String(fields.get("name") ?? "").trim();
@@ -80,6 +101,14 @@ export default function Cart({ items, products, change, clear, close }: Props) {
         "Введите телефон с кодом страны, например +7 900 000-00-00.",
       );
 
+    const city = String(fields.get("city") ?? "").trim();
+    const street = String(fields.get("address") ?? "").trim();
+    const details = String(fields.get("details") ?? "").trim();
+    const address = [street, details].filter(Boolean).join(", ");
+    if (address.length > 300)
+      return setError("Сократите адрес до 300 символов.");
+    if (delivery === "courier" && (!city || !street))
+      return setError("Заполните город и адрес доставки.");
     const controller = new AbortController();
     request.current = controller;
     setBusy(true);
@@ -99,7 +128,13 @@ export default function Cart({ items, products, change, clear, close }: Props) {
           controller.signal,
           AbortSignal.timeout(12000),
         ]),
-        body: JSON.stringify({ name, phone, items }),
+        body: JSON.stringify({
+          name,
+          phone,
+          items,
+          delivery,
+          ...(delivery === "courier" ? { city, address } : {}),
+        }),
       });
       const result = await response.json();
       if (controller.signal.aborted) return;
@@ -138,8 +173,14 @@ export default function Cart({ items, products, change, clear, close }: Props) {
   if (receipt && !items.length)
     return (
       <div className={s.state} role="status">
+        <Check size={44} className={s.success} />
         <h3>Заказ № {receipt.id.slice(0, 8).toUpperCase()} принят</h3>
-        <p>Сумма заказа — {money(receipt.total_kopecks)}. Товары в резерве.</p>
+        <p>
+          Товары на сумму {money(receipt.total_kopecks)} в резерве.{" "}
+          {delivery === "courier"
+            ? "Свяжемся с вами, чтобы уточнить стоимость доставки и способ оплаты."
+            : "Свяжемся с вами, чтобы согласовать место, время самовывоза и оплату."}
+        </p>
         <button className={s.cta} type="button" onClick={close}>
           Продолжить покупки
         </button>
@@ -157,102 +198,177 @@ export default function Cart({ items, products, change, clear, close }: Props) {
 
   return (
     <form className={s.cart} method="post" onSubmit={submit} autoComplete="off">
-      {lines.map(
-        ({
-          sku,
-          quantity,
-          product,
-          variant,
-          expected_unit_price_kopecks: price,
-        }) => (
-          <div key={sku} className={s.line}>
-            {product && (
-              <img src={art(product, true)} width="76" height="84" alt="" />
-            )}
-            <div className={s.details}>
-              <div className={s.row}>
-                <strong>{product ? title(product) : sku}</strong>
-                <strong>{money(price * quantity)}</strong>
-              </div>
-              <small>{variant?.label ?? "Позиция недоступна"}</small>
-              {!variant?.in_stock ? (
-                <small className={s.error}>Нет в наличии</small>
-              ) : (
-                variant.price_kopecks !== price && (
-                  <small className={s.error}>
-                    Новая цена {money(variant.price_kopecks)}. Добавьте товар
-                    заново.
-                  </small>
-                )
+      <div hidden={checkout}>
+        {lines.map(
+          ({
+            sku,
+            quantity,
+            product,
+            variant,
+            expected_unit_price_kopecks: price,
+          }) => (
+            <div key={sku} className={s.line}>
+              {product && (
+                <img src={art(product, true)} width="76" height="84" alt="" />
               )}
-              <div className={s.row}>
-                <div className={s.counter}>
+              <div className={s.details}>
+                <div className={s.row}>
+                  <strong>{product ? title(product) : sku}</strong>
+                  <strong>{money(price * quantity)}</strong>
+                </div>
+                <small>{variant?.label ?? "Позиция недоступна"}</small>
+                {!variant?.in_stock ? (
+                  <small className={s.error}>Нет в наличии</small>
+                ) : (
+                  variant.price_kopecks !== price && (
+                    <small className={s.error}>
+                      Новая цена {money(variant.price_kopecks)}. Добавьте товар
+                      заново.
+                    </small>
+                  )
+                )}
+                <div className={s.row}>
+                  <div className={s.counter}>
+                    <button
+                      type="button"
+                      aria-label={"Уменьшить количество " + sku}
+                      disabled={busy || quantity <= 1}
+                      onClick={() => update(sku, -1)}
+                    >
+                      −
+                    </button>
+                    <span>{quantity}</span>
+                    <button
+                      type="button"
+                      aria-label={"Увеличить количество " + sku}
+                      disabled={busy || quantity >= 20}
+                      onClick={() => update(sku, 1)}
+                    >
+                      +
+                    </button>
+                  </div>
                   <button
                     type="button"
-                    aria-label={"Уменьшить количество " + sku}
-                    disabled={busy || quantity <= 1}
-                    onClick={() => update(sku, -1)}
+                    className={s.remove}
+                    disabled={busy}
+                    onClick={() => update(sku, -quantity)}
                   >
-                    −
-                  </button>
-                  <span>{quantity}</span>
-                  <button
-                    type="button"
-                    aria-label={"Увеличить количество " + sku}
-                    disabled={busy || quantity >= 20}
-                    onClick={() => update(sku, 1)}
-                  >
-                    +
+                    Удалить
                   </button>
                 </div>
-                <button
-                  type="button"
-                  className={s.remove}
-                  disabled={busy}
-                  onClick={() => update(sku, -quantity)}
-                >
-                  Удалить
-                </button>
               </div>
             </div>
-          </div>
-        ),
-      )}
-      <div className={s.total} aria-live="polite">
-        <span>Итого</span>
-        <strong>{money(total)}</strong>
+          ),
+        )}
+        <div className={s.total} aria-live="polite">
+          <span>Итого</span>
+          <strong>{money(total)}</strong>
+        </div>
+        <button
+          type="button"
+          className={s.cta}
+          disabled={blocked}
+          onClick={() => setCheckout(true)}
+        >
+          Перейти к оформлению
+        </button>
       </div>
-      <label>
-        Имя
-        <input
-          name="name"
-          autoComplete="off"
-          maxLength={100}
-          required
-          readOnly={busy}
-        />
-      </label>
-      <label>
-        Телефон
-        <input
-          type="tel"
-          name="phone"
-          autoComplete="off"
-          maxLength={25}
-          placeholder="+7 900 000-00-00"
-          required
-          readOnly={busy}
-        />
-      </label>
-      <p>Для связи по заказу. Оплата и доставка согласуются отдельно.</p>
-      {error && (
-        <p className={s.error} role="alert">
-          {error}
+      <fieldset
+        className={s.step}
+        hidden={!checkout}
+        disabled={!checkout || busy}
+      >
+        <button
+          className={s.back}
+          type="button"
+          onClick={() => {
+            setError("");
+            setCheckout(false);
+          }}
+        >
+          <ArrowLeft size={16} />
+          Изменить корзину
+        </button>
+        <h4>Контакты</h4>
+        <label>
+          Имя
+          <input name="name" autoComplete="name" maxLength={100} required />
+        </label>
+        <label>
+          Телефон
+          <input
+            type="tel"
+            name="phone"
+            autoComplete="tel"
+            maxLength={25}
+            placeholder="+7 900 000-00-00"
+            required
+          />
+        </label>
+        <h4>Как получить заказ</h4>
+        <div className={s.options}>
+          {(["pickup", "courier"] as const).map((method) => (
+            <button
+              type="button"
+              key={method}
+              aria-pressed={delivery === method}
+              onClick={() => {
+                choose(method);
+                setError("");
+              }}
+            >
+              {method === "pickup" ? <Store size={19} /> : <Truck size={19} />}
+              {method === "pickup" ? "Самовывоз" : "Курьер"}
+            </button>
+          ))}
+        </div>
+        <fieldset
+          className={s.step}
+          hidden={delivery !== "courier"}
+          disabled={delivery !== "courier"}
+        >
+          <DeliveryAddress
+            active={checkout && delivery === "courier"}
+            single={items.length === 1 && items[0].quantity === 1}
+          />
+        </fieldset>
+        <p>
+          {delivery === "courier"
+            ? "Стоимость доставки уточнит продавец. Она не входит в сумму товаров."
+            : "Место и время самовывоза согласуем по телефону."}
         </p>
-      )}
-      <button className={s.cta} type="submit" disabled={busy || blocked}>
-        {busy ? "Оформляем…" : "Оформить заказ"}
-      </button>
+        <h4>Ваш заказ</h4>
+        {lines.map((line) => (
+          <div key={line.sku} className={s.summary}>
+            {line.product && <img src={art(line.product, true)} alt="" />}
+            <div>
+              {line.product ? title(line.product) : line.sku}
+              <small>
+                {line.variant?.label} · {line.quantity} шт.
+              </small>
+            </div>
+            <strong>
+              {money(line.quantity * line.expected_unit_price_kopecks)}
+            </strong>
+          </div>
+        ))}
+        <div className={s.total}>
+          <span>За товары</span>
+          <strong>{money(total)}</strong>
+        </div>
+        <p>
+          Сейчас деньги не списываются. Продавец свяжется с вами для
+          подтверждения заказа и оплаты.
+        </p>
+        {error && (
+          <p className={s.error} role="alert">
+            {error}
+          </p>
+        )}
+        <button className={s.cta} type="submit" disabled={busy || blocked}>
+          {busy ? "Оформляем…" : "Оформить заказ"}
+        </button>
+      </fieldset>
     </form>
   );
 }
