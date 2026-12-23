@@ -40,7 +40,21 @@ function Logo() {
       className="logo"
       aria-label={`${storeName}, начало страницы`}
     >
-      <img src="/icon.svg" width="38" height="38" alt="" />
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 48 48"
+        width="38"
+        height="38"
+        fill="currentColor"
+      >
+        <path
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="5.8"
+          d="M6 46V21a18 17.5 0 1 1 18 17.5h-3M15 46V21a9 8.75 0 1 1 9 8.75h-3"
+        />
+        <circle cx="24" cy="21" r="2.95" />
+      </svg>
       {storeName}
     </a>
   );

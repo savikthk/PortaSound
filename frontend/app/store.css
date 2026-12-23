@@ -119,9 +119,10 @@
   line-height: 1;
   white-space: nowrap;
 }
-.logo img {
+.logo svg {
   display: block;
-  width: 1.12em;
+  color: var(--red);
+  width: 1.14em;
   height: auto;
 }
 .shop nav {
