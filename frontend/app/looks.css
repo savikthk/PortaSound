@@ -47,10 +47,6 @@
 .shop[data-tone="lacquer"] {
   color-scheme: dark;
 }
-[data-tone="lacquer"] .logo img {
-  filter: brightness(0) saturate(100%) invert(86%) sepia(26%) saturate(652%)
-    hue-rotate(339deg);
-}
 [data-tone="lacquer"] .gallery-backdrop {
   display: block;
   inset-inline: -35%;
@@ -110,13 +106,8 @@
 [data-tone="poster"] header {
   --blue: var(--paper);
 }
-[data-tone="poster"] .logo img {
-  filter: brightness(0) invert(1);
-  mix-blend-mode: screen;
-}
-[data-tone="poster"] footer .logo img {
-  filter: none;
-  mix-blend-mode: normal;
+[data-tone="poster"] header .logo svg {
+  color: var(--paper);
 }
 [data-tone="poster"] .theme::after,
 [data-tone="poster"] header .tools b {
