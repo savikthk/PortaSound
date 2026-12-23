@@ -147,8 +147,11 @@ export default function Theme() {
                       ?.focus({ preventScroll: true });
                   }}
                 >
-                  <em aria-hidden="true">Аа</em>
-                  {faces[name]}
+                  <span>{faces[name]}</span>
+                  <em aria-hidden="true">
+                    <span>Каталог</span>
+                    <span>Nami Yuki</span>
+                  </em>
                   {name === face && <Check />}
                 </button>
               ))
